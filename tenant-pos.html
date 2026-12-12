@@ -50,6 +50,8 @@ main{flex:1;min-height:0;overflow:auto;padding:12px 16px 0 0}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#166534;color:#fff;padding:10px 22px;border-radius:8px;font-size:15px;box-shadow:0 4px 14px #0005;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}#toast.on{opacity:1}.mt{color:#64748b;font-size:12px;margin:0 8px}
 th.sk{cursor:pointer;user-select:none}th.sk:hover{background:#d5dbe3}
 #dedc [data-ac="中信"]{background:#fff3a6}#dedc [data-ac="聯信"]{background:#cfe8fb}#dedc select[data-v="無線"]{color:#15803d;font-weight:700}
+#dedc tr[data-m="1"] [data-ac]{background:#fff}#dedc tr[data-m="1"] select[data-k="kind"]{display:none}#dedc tr:not([data-m="1"]) .kd{display:none}
+.mi{font-size:12px;line-height:1;margin-left:3px}#tt td.rg div{height:21px;line-height:21px;white-space:nowrap}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -70,7 +72,7 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover{background:#d5dbe3}
 <div id="tw"><table id="tt"><colgroup id="cg"></colgroup><thead><tr id="hr"></tr></thead><tbody id="tb"></tbody></table></div></section>
 <section id="v-search" hidden><div class="bar"><input id="gq" size="40" placeholder="輸入機號、IP、TID、櫃號、櫃名或分機（至少 2 字）" autofocus></div><div id="sr"></div></section>
 <section id="v-import" hidden><p>選擇 <b>tenant-pos-seed.json</b>。相同 ID 會被覆蓋（可重複匯入）；資料原樣寫入，含重複與過期合約，疑義以標記顯示。</p>
-<div class="bar"><input type="file" id="fi" accept=".json"><button class="p" id="go" disabled>開始匯入</button></div><pre id="log">尚未選擇檔案</pre><hr><p>已匯入的資料：依機號重新計算「樓層」與「位置號碼」並寫入資料庫（只更新有變動的資料）。</p><button class="p" id="rc">依機號重算樓層與位置</button><hr><p>機器歸屬調整：選擇 <b>mpos-assign-patch.json</b>，把指定機器改掛到對應專櫃，並刪除異常機號。</p><div class="bar"><input type="file" id="pf" accept=".json"><button class="p" id="pg" disabled>套用歸屬調整</button></div>
+<div class="bar"><input type="file" id="fi" accept=".json"><button class="p" id="go" disabled>開始匯入</button></div><pre id="log">尚未選擇檔案</pre><hr><p>已匯入的資料：依機號重新計算「樓層」與「位置號碼」，並把綁定 mPOS 的 EDC 的有線/無線欄設為「---」，寫入資料庫（只更新有變動的資料）。</p><button class="p" id="rc">依機號重算樓層、位置與 mPOS EDC</button><hr><p>機器歸屬調整：選擇 <b>mpos-assign-patch.json</b>，把指定機器改掛到對應專櫃，並刪除異常機號。</p><div class="bar"><input type="file" id="pf" accept=".json"><button class="p" id="pg" disabled>套用歸屬調整</button></div>
 <hr><h3>匯入 OMS 資料</h3>
 <div class="bar"><label>資料類型 <select id="omt"><option value="pos">POS資料</option><option value="中信" selected>中信EDC資料</option><option value="聯信">聯信EDC資料</option></select></label>
 <label><input type="checkbox" id="omc"> 全館換機</label><span class="pv">勾選後，匯入前會先刪除「檔案內 POS 機號」底下同收單行的有線 EDC（無線不動），無法還原。</span></div>
@@ -124,8 +126,9 @@ function seedFix(){const rs=seed.registers||[],by={};rs.forEach(r=>{Object.assig
 $("#rc").onclick=async()=>{const by=$("#op").value,lg=t=>{$("#log").textContent+="\n"+t};if(!by){alert("請先選擇操作人");return}
 const ups=[];Object.values(D.registers).forEach(r=>{const f=locFields(r);if((r.floor||null)!==f.floor||(r.posNo??null)!==f.posNo||!!r.isTemp!==f.isTemp)ups.push(["registers",r.id,f])});
 Object.values(D.tenants).forEach(t=>{if(t.floorLocked)return;const f=tenantFloor(regsOf(t.id));if(f&&f!==t.floor)ups.push(["tenants",t.id,{floor:f}])});
+Object.values(D.edc).forEach(e=>{if(mposOf(e)&&e.kind!=="---")ups.push(["edc",e.id,{kind:"---"}])});
 if(!ups.length){lg("沒有需要更新的資料");return}
-if(!confirm(`將更新 ${ups.length} 筆（機器的樓層／位置、專櫃樓層），確定？`))return;
+if(!confirm(`將更新 ${ups.length} 筆（機器的樓層／位置、專櫃樓層、綁定 mPOS 的 EDC 改為「---」），確定？`))return;
 try{for(let i=0;i<ups.length;i+=400){const b=db.batch();ups.slice(i,i+400).forEach(([c,id,d])=>b.set(db.collection(C[c]).doc(id),{...d,updatedAt:ts(),updatedBy:"重算："+by},{merge:true}));await b.commit()}
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"recalc",act:"recalc",before:null,after:{count:ups.length,sample:ups.slice(0,30).map(([c,id,d])=>({c,id,...d}))}});
 ups.forEach(([c,id,d])=>D[c][id]={...D[c][id],...d});fillFl();render();lg(`完成：更新 ${ups.length} 筆`)}catch(e){lg("失敗："+e.message)}};
@@ -152,8 +155,8 @@ $("#tfl").innerHTML=FL.map(([k,l,y])=>`<button class="fb ${n[k]?"has":""} ${FG==
 $("#tfl").onclick=e=>{const b=e.target.closest(".fb");if(!b)return;FG=FG===b.dataset.k?null:b.dataset.k;showTab("tenants");render()};
 $("#cfg").onclick=()=>{FG=null;render()};
 $("#out").onclick=()=>auth.signOut();
-function render(){const q=$("#q").value.trim().toLowerCase(),fl=$("#fl").value,st=$("#st").value,cf=$("#cf").value,rc={},ec={},lc={},nm={},etid={},pn={},pm={},rl={};
-Object.values(D.registers).forEach(r=>{rc[r.tenantId]=(rc[r.tenantId]||0)+1;(rl[r.tenantId]=rl[r.tenantId]||[]).push({n:r.registerNo,ip:r.ip||''});if(r.model==='虛擬'||r.status==='虛擬（系統）')return;const l=posLoc(r.registerNo);if(l)(lc[r.tenantId]=lc[r.tenantId]||[]).push(l);const i=posInfo(r.registerNo);if(i&&i.floor===(D.tenants[r.tenantId]||{}).floor){const o=r.model==='mPOS'?pm:pn,k=i.temp?9998:i.pos;o[r.tenantId]=Math.min(o[r.tenantId]??99999,k)}});Object.values(D.edc).forEach(e=>{if(e.status!=="停用")ec[e.tenantId]=(ec[e.tenantId]||0)+1});
+function render(){const q=$("#q").value.trim().toLowerCase(),fl=$("#fl").value,st=$("#st").value,cf=$("#cf").value,rc={},ec={},lc={},nm={},etid={},pn={},pm={},rl={},mc={},rm={};
+Object.values(D.registers).forEach(r=>{rm[r.registerNo]=r.model;if(r.model==='mPOS')mc[r.tenantId]=(mc[r.tenantId]||0)+1;else rc[r.tenantId]=(rc[r.tenantId]||0)+1;(rl[r.tenantId]=rl[r.tenantId]||[]).push({n:r.registerNo,ip:r.ip||'',m:r.model==='mPOS'});if(r.model==='虛擬'||r.status==='虛擬（系統）')return;const l=posLoc(r.registerNo);if(l)(lc[r.tenantId]=lc[r.tenantId]||[]).push(l);const i=posInfo(r.registerNo);if(i&&i.floor===(D.tenants[r.tenantId]||{}).floor){const o=r.model==='mPOS'?pm:pn,k=i.temp?9998:i.pos;o[r.tenantId]=Math.min(o[r.tenantId]??99999,k)}});Object.values(D.edc).forEach(e=>{if(e.status!=="停用"&&e.kind!=="---"&&rm[e.registerNo]!=="mPOS")ec[e.tenantId]=(ec[e.tenantId]||0)+1});
 Object.values(D.edc).forEach(e=>etid[e.tid]=e);
 const addn=(t,x)=>{if(t)(nm[t]=nm[t]||[]).push(x)};
 Object.values(D.notes).forEach(n=>{let t=null,p="";if(n.scope==="tenant")t=n.targetId;else if(n.scope==="register"){const r=D.registers[n.targetId];t=r&&r.tenantId;p=n.targetId+"："}else if(n.scope==="edc"){const e=etid[n.targetId];t=e&&e.tenantId;p="TID "+n.targetId+"："}
@@ -161,8 +164,8 @@ addn(t,`<div>• <span class="t">${esc(n.category)}</span> ${esc(p+n.content)}</
 Object.values(D.registers).forEach(r=>r.note&&addn(r.tenantId,`<div>• ${esc(r.registerNo)}：${esc(r.note)}</div>`));
 const rows=Object.values(D.tenants).filter(t=>(!q||`${t.tenantNo} ${t.name} ${t.phone} ${(rl[t.id]||[]).map(x=>x.n+' '+x.ip).join(' ')}`.toLowerCase().includes(q))&&(!fl||t.floor===fl)&&(!st||t.status===st)&&(!cf||cs(t)[0]===cf)&&(!FG||fgroup(t.floor)===FG))
 .sort((a,b)=>{const pk=t=>pn[t.id]??pm[t.id]??99999;return fo(a.floor)-fo(b.floor)||pk(a)-pk(b)||String(a.tenantNo||a.id).localeCompare(String(b.tenantNo||b.id))});
-$("#tb").innerHTML=rows.map(t=>{const[c,k]=cs(t),L=[...new Set(lc[t.id]||[])].join('、'),NH=(nm[t.id]||[]).join(''),RL=(rl[t.id]||[]).sort((p,q)=>String(p.n).localeCompare(String(q.n))),RG=RL.map(x=>`<div>${esc(x.n)}</div>`).join(''),IG=RL.map(x=>`<div>${x.ip?esc(x.ip):'&nbsp;'}</div>`).join('');
-const X={no:`<td>${esc(t.tenantNo)}</td>`,name:`<td title="${esc(t.name)}">${esc(t.name)}</td>`,regs:`<td class="nt">${RG}</td>`,ip:`<td class="nt">${IG}</td>`,cat:`<td>${esc(t.category)}</td>`,floor:`<td>${esc(t.floor)}${t.floorLocked?" 🔒":""}</td>`,loc:`<td title="${esc(L)}">${esc(L)}</td>`,phone:`<td>${esc(t.phone)}</td>`,contract:`<td class="${k}">${esc(t.contractEnd||"")}${k?" ("+c+")":""}</td>`,status:`<td${t.status==="籌備中（新開幕）"?' class="new"':""}>${esc(t.status)}</td>`,pos:`<td>${rc[t.id]||0}</td>`,edc:`<td>${ec[t.id]||0}</td>`,note:`<td class="nt">${NH}</td>`};
+$("#tb").innerHTML=rows.map(t=>{const[c,k]=cs(t),L=[...new Set(lc[t.id]||[])].join('、'),NH=(nm[t.id]||[]).join(''),RL=(rl[t.id]||[]).sort((p,q)=>String(p.n).localeCompare(String(q.n))),RG=RL.map(x=>`<div>${esc(x.n)}${x.m?'<span class="mi" title="mPOS">📱</span>':''}</div>`).join(''),IG=RL.map(x=>`<div>${x.ip?esc(x.ip):'&nbsp;'}</div>`).join('');
+const X={no:`<td>${esc(t.tenantNo)}</td>`,name:`<td title="${esc(t.name)}">${esc(t.name)}</td>`,regs:`<td class="nt rg">${RG}</td>`,ip:`<td class="nt rg">${IG}</td>`,cat:`<td>${esc(t.category)}</td>`,floor:`<td>${esc(t.floor)}${t.floorLocked?" 🔒":""}</td>`,loc:`<td title="${esc(L)}">${esc(L)}</td>`,phone:`<td>${esc(t.phone)}</td>`,contract:`<td class="${k}">${esc(t.contractEnd||"")}${k?" ("+c+")":""}</td>`,status:`<td${t.status==="籌備中（新開幕）"?' class="new"':""}>${esc(t.status)}</td>`,pos:`<td>${rc[t.id]||0}${mc[t.id]?"+"+mc[t.id]:""}</td>`,edc:`<td>${ec[t.id]||0}</td>`,note:`<td class="nt">${NH}</td>`};
 return`<tr data-id="${esc(t.id)}">${ORD.map(x=>X[x]).join("")}</tr>`}).join("");
 $("#cnt").textContent=rows.length+" 筆";$("#cfg").hidden=!FG;if(FG)$("#cfg").textContent="清除樓層篩選（"+FL.find(x=>x[0]===FG)[1]+"）";renderTower()}
 ["q","fl","st","cf"].forEach(i=>$("#"+i).oninput=render);
@@ -192,23 +195,24 @@ return w}
 const val=tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.type==="checkbox"?i.checked:(i.value.trim()||null));return o};
 // ---------- tenant detail
 let ESORT=null,DIRTY=false;const EH=[["tid","TID"],["acquirer","收單行"],["kind","有線/無線"],["registerNo","綁定機號"],["purpose","用途"],["status","狀態"]];
-const ecmp=(a,b)=>{const k=ESORT.k,x=String(a[k]||""),y=String(b[k]||"");if(!x!==!y)return x?-1:1;return x.localeCompare(y,"zh-Hant",{numeric:true})*ESORT.dir};
+const mposOf=e=>{const r=Object.values(D.registers).find(x=>x.registerNo===e.registerNo);return e.kind==="---"||(!!r&&r.model==="mPOS")},ev=(e,k)=>k==="kind"&&mposOf(e)?"---":(e[k]||"");
+const ecmp=(a,b)=>{const k=ESORT.k,x=String(ev(a,k)),y=String(ev(b,k));if(!x!==!y)return x?-1:1;return x.localeCompare(y,"zh-Hant",{numeric:true})*ESORT.dir};
 let _tt;function toast(m){const e=$("#toast");e.textContent="✓ "+m;e.classList.add("on");clearTimeout(_tt);_tt=setTimeout(()=>e.classList.remove("on"),2600)}
 async function busy(b,fn){const t=b.textContent;b.disabled=true;b.textContent="…";try{return await fn()}finally{if(b.isConnected){b.disabled=false;b.textContent=t}}}
 const edcTip=e=>["紅利_TID","分期_TID","銀聯_TID","AE_TID"].filter(k=>e[k]).map(k=>k+"："+e[k]).concat(e.ip?["IP："+e.ip]:[],(e.validFrom||e.validTo)?["有效期間："+(e.validFrom||"")+" ~ "+(e.validTo||"")]:[]).join("｜");
 const tm=x=>{const d=x&&x.toDate?x.toDate():(x instanceof Date?x:(x&&x.seconds?new Date(x.seconds*1000):null));if(!d||isNaN(d))return"";const z=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
 async function saveRow(c,id,d,T){
 if(c==="registers"){if(!d.registerNo){alert("請輸入機號");return false}if(!id){id=d.registerNo;if(D.registers[id]){alert("機號已存在");return false}}d.tenantId=T;Object.assign(d,locFields(d));const ex0=D.registers[id];if(ex0&&(ex0.flags||[]).includes("IP待核"))d.flags=ex0.flags.filter(f=>f!=="IP待核")}
-if(c==="edc"){if(!d.tid){alert("請輸入 TID");return false}if(!id){id=d.acquirer+"-"+d.tid;if(D.edc[id])id+="#"+(Date.now()%1000)}d.tenantId=T}
+if(c==="edc"){if(!d.tid){alert("請輸入 TID");return false}if(!id){id=d.acquirer+"-"+d.tid;if(D.edc[id])id+="#"+(Date.now()%1000)}d.tenantId=T;{const rg=Object.values(D.registers).find(x=>x.registerNo===d.registerNo);if(rg&&rg.model==="mPOS")d.kind="---";else if(d.kind==="---")d.kind="有線"}}
 if(c==="tenants"){if(!d.name){alert("請輸入櫃名");return false}d.isVirtual=d.status==="虛擬";const old=D.tenants[id];if(old&&d.floor!==(old.floor||null)&&!d.floorLocked&&confirm("樓層已手動修改，是否固定此樓層（之後不再依機號自動更新）？"))d.floorLocked=true}
 const w=warn(c,d,id);if(w.length&&!confirm(w.join("\n")+"\n\n仍要儲存？"))return false;
-if(!(await put(c,id,d)))return false;if(c==="registers")await syncFloor(T);return true}
+if(!(await put(c,id,d)))return false;if(c==="registers"){await syncFloor(T);const rr=D.registers[id];if(rr&&rr.model==="mPOS")for(const e of Object.values(D.edc).filter(x=>x.registerNo===rr.registerNo&&x.kind!=="---"))await put("edc",e.id,{kind:"---"})}return true}
 function openT(id){curT=id;DIRTY=false;const t=D.tenants[id];if(!t)return;
 const rs=regsOf(id).sort((a,b)=>String(a.registerNo).localeCompare(String(b.registerNo))),ord={};rs.forEach((r,i)=>ord[r.registerNo]=i);
-const es=edcOf(id).sort((a,b)=>(ord[a.registerNo]??999)-(ord[b.registerNo]??999)||String(a.tid).localeCompare(String(b.tid)));if(ESORT)es.sort(ecmp);const ns=notesOf("tenant",id);
+const es=edcOf(id).sort((a,b)=>(ord[a.registerNo]??999)-(ord[b.registerNo]??999)||String(a.tid).localeCompare(String(b.tid)));if(ESORT)es.sort(ecmp);const ns=notesOf("tenant",id),ea=es.filter(x=>x.status!=="停用"&&!mposOf(x)),mp=es.filter(x=>x.status!=="停用"&&mposOf(x)).length,sp=es.filter(x=>x.status==="停用").length;
 const f=(k,l,type)=>`<label>${l}<input data-k="${k}" type="${type||"text"}" value="${esc(t[k])}"></label>`,fl=x=>(x.flags||[]).map(y=>`<span class="b">${y}</span>`).join("");
 const regRow=r=>`<tr data-c="registers" data-id="${esc(r.id)}"><td><input data-k="registerNo" value="${esc(r.registerNo)}" readonly>${fl(r)}</td><td><select data-k="model">${opts(MOD,r.model||"")}</select></td><td><input data-k="ip" value="${esc(r.ip)}"></td><td><select data-k="status">${opts(RST,r.status||"使用中")}</select></td><td><input data-k="note" value="${esc(r.note)}" title="${esc(r.note)}"></td><td><button class="s sv">存</button> <button class="s d dl">刪</button></td></tr>`;
-const edcRow=e=>`<tr data-c="edc" data-id="${esc(e.id)}"${e.status==="停用"?' class="off"':""}><td><input data-k="tid" data-ac="${esc(e.acquirer||"中信")}" value="${esc(e.tid)}" title="${esc(edcTip(e))}">${fl(e)}</td><td><select data-k="acquirer" data-ac="${esc(e.acquirer||"中信")}">${opts(["中信","聯信"],e.acquirer||"中信")}</select></td><td><select data-k="kind" data-v="${esc(e.kind||"有線")}">${opts(["有線","無線"],e.kind||"有線")}</select></td><td><select data-k="registerNo">${opts([""].concat(rs.map(r=>r.registerNo)),e.registerNo||"")}</select></td><td><input data-k="purpose" value="${esc(e.purpose)}"></td><td><select data-k="status">${opts(["使用中","停用"],e.status||"使用中")}</select></td><td><button class="s sv">存</button> <button class="s d dl">刪</button></td></tr>`;
+const edcRow=e=>`<tr data-c="edc" data-id="${esc(e.id)}" data-m="${mposOf(e)?1:0}"${e.status==="停用"?' class="off"':""}><td><input data-k="tid" data-ac="${esc(e.acquirer||"中信")}" value="${esc(e.tid)}" title="${esc(edcTip(e))}">${fl(e)}</td><td><select data-k="acquirer" data-ac="${esc(e.acquirer||"中信")}">${opts(["中信","聯信"],e.acquirer||"中信")}</select></td><td><select data-k="kind" data-v="${esc(e.kind||"有線")}">${opts(e.kind==="---"?["有線","無線","---"]:["有線","無線"],e.kind||"有線")}</select><input class="kd" value="---" readonly tabindex="-1"></td><td><select data-k="registerNo">${opts([""].concat(rs.map(r=>r.registerNo)),e.registerNo||"")}</select></td><td><input data-k="purpose" value="${esc(e.purpose)}"></td><td><select data-k="status">${opts(["使用中","停用"],e.status||"使用中")}</select></td><td><button class="s sv">存</button> <button class="s d dl">刪</button></td></tr>`;
 const cg=a=>"<colgroup>"+a.map(w=>w?`<col style="width:${w}px">`:"<col>").join("")+"</colgroup>";
 $("#md").innerHTML=`<div class="bar"><b style="font-size:16px">${esc(t.tenantNo||"")} ${esc(t.name)}</b><span class="sp"></span><button class="p" id="addb">＋新增 POS／EDC</button><button class="s" id="cl">關閉</button></div>
 <div id="dg"><div id="dleft"><div id="tf" data-c="tenants" data-id="${esc(id)}">${f("tenantNo","櫃號")}${f("name","櫃名")}
@@ -218,12 +222,12 @@ $("#md").innerHTML=`<div class="bar"><b style="font-size:16px">${esc(t.tenantNo|
 ${f("openedAt","開幕日","date")}${f("contractEnd","合約到期日","date")}${f("phone","分機／電話")}
 <p><button class="p sv">儲存專櫃資料</button> ${t.tenantNo?"":'<button class="s" id="mg">併入專櫃</button>'}</p></div></div>
 <div id="dpos"><h3>POS（${rs.length}）</h3><table style="width:100%;min-width:560px">${cg([85,105,80,100,0,90])}<thead><tr><th>機號</th><th>機型</th><th>IP</th><th>狀態</th><th>備註</th><th></th></tr></thead><tbody>${rs.map(regRow).join("")}</tbody></table></div>
-<div id="dedc"><h3>EDC（${es.filter(x=>x.status!=="停用").length}）${es.some(x=>x.status==="停用")?`　<span style="font-size:12px;color:#64748b">另有 ${es.filter(x=>x.status==="停用").length} 台停用</span>`:""}</h3><table style="width:100%;min-width:645px">${cg([95,75,90,105,0,90,90])}<thead><tr>${EH.map(([k,l])=>`<th class="sk" data-sk="${k}" title="點擊排序">${l}${ESORT&&ESORT.k===k?(ESORT.dir>0?" ▲":" ▼"):""}</th>`).join("")}<th></th></tr></thead><tbody>${es.map(edcRow).join("")}</tbody></table></div></div>
+<div id="dedc"><h3>EDC（${ea.length}）<span style="font-size:12px;color:#64748b">${[mp?`另有 mPOS 內建 ${mp} 台`:"",sp?`停用 ${sp} 台`:""].filter(Boolean).join("　")}</span></h3><table style="width:100%;min-width:645px">${cg([95,75,90,105,0,90,90])}<thead><tr>${EH.map(([k,l])=>`<th class="sk" data-sk="${k}" title="點擊排序">${l}${ESORT&&ESORT.k===k?(ESORT.dir>0?" ▲":" ▼"):""}</th>`).join("")}<th></th></tr></thead><tbody>${es.map(edcRow).join("")}</tbody></table></div></div>
 <h3>備註（${ns.length}）</h3><div id="nl">${ns.map(n=>`<p data-id="${esc(n.id)}"><span class="t">${esc(n.category)}</span> ${esc(n.content)} <span class="mt">${esc([n.createdBy||n.updatedBy||"",tm(n.createdAt)].filter(Boolean).join("　"))}</span><button class="s d dn">刪</button></p>`).join("")}</div>
 <div class="bar" id="nf"><select data-k="category">${opts(NC,"")}</select><input data-k="content" size="60" placeholder="新增備註內容"><button class="s" id="an">新增備註</button></div>`;
 $("#mod").style.display="block";$("#md").dataset.t=id;
 $("#md").oninput=()=>{DIRTY=true};
-$("#md").onchange=e=>{const t=e.target,k=t.dataset.k,tr=t.closest('tr[data-c="edc"]');if(!tr)return;if(k==="status")tr.classList.toggle("off",t.value==="停用");if(k==="acquirer")tr.querySelectorAll('[data-k="tid"],[data-k="acquirer"]').forEach(x=>x.dataset.ac=t.value);if(k==="kind")t.dataset.v=t.value};
+$("#md").onchange=e=>{const t=e.target,k=t.dataset.k,tr=t.closest('tr[data-c="edc"]');if(!tr)return;if(k==="status")tr.classList.toggle("off",t.value==="停用");if(k==="acquirer")tr.querySelectorAll('[data-k="tid"],[data-k="acquirer"]').forEach(x=>x.dataset.ac=t.value);if(k==="kind")t.dataset.v=t.value;if(k==="registerNo"){const r=Object.values(D.registers).find(x=>x.registerNo===t.value);tr.dataset.m=r&&r.model==="mPOS"?"1":"0"}};
 $("#md").onclick=async e=>{const b=e.target,tr=b.closest("[data-c]"),T=$("#md").dataset.t;
 const th=b.closest("th[data-sk]");if(th){if(DIRTY&&!confirm("有尚未儲存的修改，排序會放棄這些修改。要繼續嗎？"))return;const k=th.dataset.sk;ESORT=!ESORT||ESORT.k!==k?{k,dir:1}:(ESORT.dir===1?{k,dir:-1}:null);openT(T);return}
 if(b.id==="cl"){$("#mod").style.display="none";render();fillFl();return}
@@ -307,7 +311,7 @@ const warns=P.warns.slice(),byKey=new Map(),missing=[],mism=[],items=[],posSet=n
 P.rows.forEach(x=>{if(x.acq&&!x.acq.includes(acq)){mism.push(x);return}const k=acq+"-"+x.tid;if(byKey.has(k))warns.push(`TID ${x.tid} 在檔案內重複（第 ${byKey.get(k).row}、${x.row} 列），以後者為準`);byKey.set(k,x)});
 byKey.forEach((x,k)=>{const rs=regBy[x.pos];if(!rs){missing.push(x);return}const reg=rs[0];if(rs.length>1)warns.push(`${x.pos} 在系統內有 ${rs.length} 筆，採用第一筆`);
 const t=D.tenants[reg.tenantId];if(x.tn&&t&&t.tenantNo&&x.tn!==t.tenantNo)warns.push(`${x.pos}：檔案專櫃 ${x.tn}，系統所屬專櫃 ${t.tenantNo}（僅提醒，未搬移）`);
-posSet.add(x.pos);const ex=D.edc[k],data={tid:x.tid,acquirer:acq,kind:ex?ex.kind:(x.wl?"無線":"有線"),registerNo:x.pos,tenantId:reg.tenantId,status:x.status,source:"OMS "+acq};
+posSet.add(x.pos);const ex=D.edc[k],data={tid:x.tid,acquirer:acq,kind:reg.model==="mPOS"?"---":(ex?ex.kind:(x.wl?"無線":"有線")),registerNo:x.pos,tenantId:reg.tenantId,status:x.status,source:"OMS "+acq};
 if(x.ip)data.ip=x.ip;if(x.ipNote)data.ipNote=x.ipNote;if(x.from)data.validFrom=x.from;if(x.to)data.validTo=x.to;Object.assign(data,x.extra);
 items.push({k,x,data,ex,rebind:!!ex&&ex.registerNo!==x.pos})});
 const keys=new Set(items.map(i=>i.k)),clear=swap?Object.values(D.edc).filter(e=>e.acquirer===acq&&e.kind!=="無線"&&posSet.has(e.registerNo)):[];
@@ -387,11 +391,12 @@ if(x.ip&&ex.ip&&ex.ip!==x.ip)ipChg.push(`${x.pos}：IP ${ex.ip} → ${x.ip}（�
 if(ex.tenantId!==tid)Object.values(D.edc).filter(e=>e.registerNo===x.pos&&e.tenantId!==tid).forEach(e=>edcMove.push({e,tid}))}
 else{d.registerNo=x.pos;if(x.model)d.model=x.model;Object.assign(d,locFields({registerNo:x.pos,model:d.model,status:d.status}));d.source="OMS POS"}
 regItems.push({x,ex,id:ex?ex.id:x.pos,d,moved:!!ex&&ex.tenantId!==tid,fill:!!ex&&!!d.model})});
+const kindFix=[];regItems.forEach(i=>{const m=i.d.model||(i.ex&&i.ex.model);if(m==="mPOS")Object.values(D.edc).forEach(e=>{if(e.registerNo===i.x.pos&&e.kind!=="---")kindFix.push(e)})});
 const movedIds=new Set(regItems.filter(i=>i.ex).map(i=>i.ex.id)),aff=new Set([...regItems.map(i=>i.d.tenantId),...regItems.filter(i=>i.moved).map(i=>i.ex.tenantId)]),floorUpd=[];
 aff.forEach(tid=>{const t=D.tenants[tid],nt=newT.get(tid);if(!nt&&(!flr||!t||t.isVirtual||t.status==="虛擬"||t.floorLocked))return;
 const regs=Object.values(D.registers).filter(r=>r.tenantId===tid&&!movedIds.has(r.id)).concat(regItems.filter(i=>i.d.tenantId===tid).map(i=>({registerNo:i.x.pos,model:i.d.model||(i.ex&&i.ex.model),status:i.d.status}))),f=tenantFloor(regs)||(nt&&Object.entries(ffl[tid]||{}).sort((a,b)=>b[1]-a[1]).map(e=>e[0])[0]);
 if(!f)return;if(nt)nt.data.floor=f;else if(f!==t.floor)floorUpd.push({id:tid,t,f})});
-return{rows,regItems,newT,tUpd,edcMove,floorUpd,warns,diffs,ipChg,movedN:regItems.filter(i=>i.moved).length}}
+return{rows,regItems,newT,tUpd,edcMove,floorUpd,kindFix,warns,diffs,ipChg,movedN:regItems.filter(i=>i.moved).length}}
 function omShowPos(){if(OM.flr===undefined)OM.flr=true;const pl=OM.pl=omPlanPos(OM,OM.flr),nw=pl.regItems.filter(i=>!i.ex).length,up=pl.regItems.length-nw,
 ce=[...pl.tUpd.values()].filter(v=>v.u.contractEnd).length,ph=[...pl.tUpd.values()].filter(v=>v.u.phone).length,ca=[...pl.tUpd.values()].filter(v=>v.u.category).length,
 mf=pl.regItems.filter(i=>i.fill).length,det=(t,a,f)=>a.length?`<details><summary>${t} ${a.length} 則</summary><pre>${esc(a.map(f||(x=>x)).join("\n"))}</pre></details>`:"";
@@ -399,7 +404,7 @@ $("#omr").innerHTML=`<table style="width:auto"><tr><th>項目</th><th>內容</th
 <tr><td>檔案有效資料</td><td>${OM.rows.length} 筆 POS（略過非資料列 ${OM.skipped} 列），涉及 ${new Set(OM.rows.map(x=>x.tn)).size} 個專櫃</td></tr>
 <tr><td>新增 POS</td><td>${nw} 台</td></tr><tr><td>更新既有 POS</td><td>${up} 台（改掛專櫃 ${pl.movedN}、IP 以檔案為準 ${pl.ipChg.length}、補機型 ${mf}）</td></tr>
 <tr><td>新增專櫃</td><td>${pl.newT.size} 個</td></tr><tr><td>更新既有專櫃</td><td>合約到期日 ${ce}、補分機 ${ph}、補類型 ${ca}、樓層重算 ${pl.floorUpd.length}</td></tr>
-<tr><td>隨 POS 改專櫃的 EDC</td><td>${pl.edcMove.length} 筆</td></tr><tr><td>與系統不同、未覆蓋</td><td>${pl.diffs.length} 則</td></tr><tr><td>警告</td><td>${pl.warns.length} 則</td></tr></table>
+<tr><td>隨 POS 改專櫃的 EDC</td><td>${pl.edcMove.length} 筆</td></tr><tr><td>EDC 改為「---」（綁 mPOS）</td><td>${pl.kindFix.length} 筆</td></tr><tr><td>與系統不同、未覆蓋</td><td>${pl.diffs.length} 則</td></tr><tr><td>警告</td><td>${pl.warns.length} 則</td></tr></table>
 ${det("新增專櫃",[...pl.newT.values()],v=>`${v.id}　${v.data.name}　${v.data.category||"—"}　合約到期 ${v.data.contractEnd||"—"}`)}
 ${det("改掛專櫃的 POS",pl.regItems.filter(i=>i.moved),i=>`${i.x.pos}：${(D.tenants[i.ex.tenantId]||{}).name||i.ex.tenantId} → ${i.x.tn} ${i.x.tname}`)}
 <p><label><input type="checkbox" id="omfl"${OM.flr?" checked":""}> 同時依機號重算既有專櫃樓層（新專櫃一律依機號判讀；機號判讀不出合理樓層時，改用檔案的「樓層」欄）</label></p>
@@ -409,7 +414,7 @@ async function omRunPos(pl,by){const ops=[],fl={};pl.floorUpd.forEach(f=>fl[f.id
 pl.newT.forEach(v=>ops.push({c:"tenants",id:v.id,t:"set",data:v.data}));
 const ids=new Set([...pl.tUpd.keys(),...pl.floorUpd.map(f=>f.id)]);ids.forEach(id=>{const u={...(pl.tUpd.get(id)||{u:{}}).u};if(fl[id])u.floor=fl[id];ops.push({c:"tenants",id,t:"merge",data:u})});
 pl.regItems.forEach(i=>ops.push({c:"registers",id:i.id,t:i.ex?"merge":"set",data:i.d}));
-pl.edcMove.forEach(m=>ops.push({c:"edc",id:m.e.id,t:"merge",data:{tenantId:m.tid}}));
+pl.edcMove.forEach(m=>ops.push({c:"edc",id:m.e.id,t:"merge",data:{tenantId:m.tid}}));pl.kindFix.forEach(e=>ops.push({c:"edc",id:e.id,t:"merge",data:{kind:"---"}}));
 try{for(let n=0;n<ops.length;n+=400){const b=db.batch();ops.slice(n,n+400).forEach(o=>{const ref=db.collection(C[o.c]).doc(o.id);
 b.set(ref,{...o.data,updatedAt:ts(),updatedBy:"OMS匯入："+by,...(o.t==="set"?{createdAt:ts()}:{})},o.t==="merge"?{merge:true}:undefined)});await b.commit()}
 const nw=pl.regItems.filter(i=>!i.ex).length;

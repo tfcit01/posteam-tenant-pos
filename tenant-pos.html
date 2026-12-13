@@ -43,7 +43,7 @@ tr.off td{background:#f1f5f9}tr.off input,tr.off select{color:#94a3b8;background
 html,body{height:100%}
 #rp{height:100vh;display:flex;flex-direction:column}
 main{flex:1;min-height:0;overflow:auto;padding:12px 16px 0 0}
-#v-search,#v-import{padding-left:16px}
+#v-search,#v-import,#v-plan{padding-left:16px}
 #v-tenants{height:100%;display:flex;flex-direction:column}
 #v-tenants .bar{flex:none;padding-left:10px}
 #tw{flex:1;min-height:0;overflow:auto}
@@ -52,6 +52,15 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover{background:#d5dbe3}
 #dedc [data-ac="中信"]{background:#fff3a6}#dedc [data-ac="聯信"]{background:#cfe8fb}#dedc select[data-v="無線"]{color:#15803d;font-weight:700}
 #dedc tr[data-m="1"] [data-ac]{background:#fff}#dedc tr[data-m="1"] select[data-k="kind"]{display:none}#dedc tr:not([data-m="1"]) .kd{display:none}
 .mi{font-size:12px;line-height:1;margin-left:3px}#tt td.rg div{height:21px;line-height:21px;white-space:nowrap}
+.pbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.pbar h2{margin:0 8px;font-size:18px}
+.mcs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin:6px 0 10px}
+.mc{background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:5px 4px;cursor:pointer;display:grid;gap:1px;font:inherit;text-align:center}.mc.on{border-color:#2f62c9;box-shadow:0 0 0 2px #2f62c9}
+.mc .ci{color:#1d4ed8}.mc .co{color:#b91c1c}.mc.cur b{color:#166534}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;background:#cdd5dc}.cal>div{background:#fff;min-height:104px;padding:3px}.cal>.wk{min-height:0;background:#eef1f4;text-align:center;font-weight:700;padding:4px}.cal>.bl{background:#f3f4f6}
+.pd.td{background:#fff9db}.dn2{font-weight:700;color:#334155;cursor:pointer}.pc{font-size:12px;padding:1px 4px;margin:2px 0;border-radius:3px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid transparent}
+.pc.out.est{background:#fff;border:1px dashed #dc2626;color:#b91c1c}.pc.out.man{background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-weight:700}.pc.in{background:#dbeafe;color:#1e40af}.pc.open{background:#dcfce7;color:#166534}
+.more{font-size:12px;color:#2f62c9;cursor:pointer}.lg{font-size:12px;color:#475569;display:flex;gap:12px;flex-wrap:wrap}
+.dl2{max-height:60vh;overflow:auto}.dl2 .pc{white-space:normal;margin:4px 0;font-size:13px}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -62,7 +71,7 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover{background:#d5dbe3}
 <div id="app"><aside id="tower"><div class="tm"><img src="tower.png" alt="" aria-hidden="true"><div id="tfl"></div></div></aside>
 <div id="rp">
 <header><h1>租戶 POS 資料維護</h1>
-<nav><button data-v="tenants" class="on">專櫃</button><button data-v="search">查詢</button><button data-v="import">匯入</button></nav>
+<nav><button data-v="tenants" class="on">專櫃</button><button data-v="plan">進撤櫃計畫</button><button data-v="search">查詢</button><button data-v="import">匯入</button></nav>
 <span class="sp"></span>操作人 <select id="op"></select><button class="s" id="addop">＋</button><span id="msg"></span><button class="s" id="out">登出</button></header>
 <main>
 <section id="v-tenants"><div class="bar"><input id="q" placeholder="櫃號／櫃名／分機"><select id="fl"></select>
@@ -70,6 +79,7 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover{background:#d5dbe3}
 <select id="cf"><option value="">全部合約</option><option>已到期</option><option>90日內</option><option>有效</option><option>無資料</option></select>
 <button class="p" id="nt">＋新增專櫃</button><b id="cnt"></b><button class="s" id="cfg" hidden></button></div>
 <div id="tw"><table id="tt"><colgroup id="cg"></colgroup><thead><tr id="hr"></tr></thead><tbody id="tb"></tbody></table></div></section>
+<section id="v-plan" hidden><div id="pcont"></div></section>
 <section id="v-search" hidden><div class="bar"><input id="gq" size="40" placeholder="輸入機號、IP、TID、櫃號、櫃名或分機（至少 2 字）" autofocus></div><div id="sr"></div></section>
 <section id="v-import" hidden><p>選擇 <b>tenant-pos-seed.json</b>。相同 ID 會被覆蓋（可重複匯入）；資料原樣寫入，含重複與過期合約，疑義以標記顯示。</p>
 <div class="bar"><input type="file" id="fi" accept=".json"><button class="p" id="go" disabled>開始匯入</button></div><pre id="log">尚未選擇檔案</pre><hr><p>已匯入的資料：依機號重新計算「樓層」與「位置號碼」，並把綁定 mPOS 的 EDC 的有線/無線欄設為「---」，寫入資料庫（只更新有變動的資料）。</p><button class="p" id="rc">依機號重算樓層、位置與 mPOS EDC</button><hr><p>機器歸屬調整：選擇 <b>mpos-assign-patch.json</b>，把指定機器改掛到對應專櫃，並刪除異常機號。</p><div class="bar"><input type="file" id="pf" accept=".json"><button class="p" id="pg" disabled>套用歸屬調整</button></div>
@@ -87,8 +97,8 @@ const FB={apiKey:"AIzaSyApAO5NwuoXSJtO3y53taHLPgDxYk32v8E",authDomain:"posteam-t
 const SHARED_EMAIL="jiajie.lin@tfc101.com.tw"; // ← 共用帳號（Firebase Auth 的 Email/Password 使用者）
 firebase.initializeApp(FB);const auth=firebase.auth(),db=firebase.firestore();
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const C={tenants:"tp_tenants",registers:"tp_registers",edc:"tp_edc",notes:"tp_notes",events:"tp_events",log:"tp_log",meta:"tp_meta"};
-const D={tenants:{},registers:{},edc:{},notes:{}};let OPS=[],curT=null,seed=null;
+const C={plans:"tp_plans",tenants:"tp_tenants",registers:"tp_registers",edc:"tp_edc",notes:"tp_notes",events:"tp_events",log:"tp_log",meta:"tp_meta"};
+const D={tenants:{},registers:{},edc:{},notes:{},plans:{}};let OPS=[],curT=null,seed=null;
 const CAT=["","一般","美食","餐廳","觀景台","特店","停車場"],TST=["營業中","籌備中（新開幕）","已撤櫃","虛擬"],MOD=["","PP-9635","大黑","mPOS","紀念品POS","人工售票","KIOSK","虛擬"],
 RST=["使用中","待安裝","待確認","備機","停用","虛擬（系統）"],NC=["營運規則","設備用途","商代/EDC 特殊","安裝不易","特殊事件","位置","待辦","其他"],
 PFX={B1F:"20","1F":"21","2F":"22","3F":"23","4F":"24"},FLO=["B1F","1F","2F","3F","4F","5F","6F","88F","89F","91F","101F"];
@@ -104,7 +114,7 @@ function fillOps(){const v=localStorage.op||"";$("#op").innerHTML=opts([""].conc
 $("#op").onchange=e=>localStorage.op=e.target.value;
 $("#addop").onclick=async()=>{const n=prompt("新增操作人姓名"),nm=(n||"").trim();if(!nm||OPS.includes(nm))return;try{await db.collection(C.meta).doc("operators").set({list:[...OPS,nm]});OPS.push(nm);localStorage.op=nm;fillOps()}catch(e){alert("新增失敗："+e.message)}};
 function fillFl(){const s=new Set(Object.values(D.tenants).map(t=>t.floor).filter(Boolean));$("#fl").innerHTML='<option value="">全部樓層</option>'+opts([...s].sort((a,b)=>fo(a)-fo(b)||a.localeCompare(b)))}
-function showTab(v){document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["tenants","search","import"].forEach(x=>$("#v-"+x).hidden=x!==v)}
+function showTab(v){document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["tenants","plan","search","import"].forEach(x=>$("#v-"+x).hidden=x!==v);if(v==="plan")planRender()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.v));
 const cs=t=>{if(!t.contractEnd)return["無資料",""];const d=(new Date(t.contractEnd)-new Date())/864e5;return d<0?["已到期","bad"]:d<=90?["90日內","warn"]:["有效",""]};
 const regsOf=id=>Object.values(D.registers).filter(r=>r.tenantId===id),edcOf=id=>Object.values(D.edc).filter(e=>e.tenantId===id),notesOf=(c,id)=>Object.values(D.notes).filter(n=>n.scope===c&&n.targetId===id);
@@ -132,10 +142,11 @@ if(!confirm(`將更新 ${ups.length} 筆（機器的樓層／位置、專櫃樓�
 try{for(let i=0;i<ups.length;i+=400){const b=db.batch();ups.slice(i,i+400).forEach(([c,id,d])=>b.set(db.collection(C[c]).doc(id),{...d,updatedAt:ts(),updatedBy:"重算："+by},{merge:true}));await b.commit()}
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"recalc",act:"recalc",before:null,after:{count:ups.length,sample:ups.slice(0,30).map(([c,id,d])=>({c,id,...d}))}});
 ups.forEach(([c,id,d])=>D[c][id]={...D[c][id],...d});fillFl();render();lg(`完成：更新 ${ups.length} 筆`)}catch(e){lg("失敗："+e.message)}};
-const CK=["no","name","regs","ip","cat","floor","loc","phone","contract","status","pos","edc","note"],CN={no:"櫃號",name:"櫃名",regs:"POS機號",ip:"IP",cat:"類型",floor:"樓層",loc:"位置",phone:"分機",contract:"合約到期",status:"狀態",pos:"POS",edc:"EDC",note:"備註"};
-const CW0=[80,190,90,80,60,80,70,80,130,100,60,60,330];
+const CK=["no","name","regs","ip","cat","floor","loc","phone","contract","status","pos","edc","note"],CN={no:"櫃號",name:"櫃名",regs:"POS機號",ip:"IP",cat:"類型",floor:"樓層",loc:"位置",phone:"分機",contract:"合約到期",status:"狀態",pos:"POS (+數字為mPOS)",edc:"EDC(實體刷卡機)",note:"備註"};
+const CW0=[80,170,90,80,60,80,70,80,120,90,140,120,250];
 let ORD=(()=>{try{const a=JSON.parse(localStorage.tp_colo);if(Array.isArray(a)){if(!a.includes("regs")&&a.includes("name"))a.splice(a.indexOf("name")+1,0,"regs");if(!a.includes("ip")&&a.includes("regs"))a.splice(a.indexOf("regs")+1,0,"ip");if(a.length===CK.length&&CK.every(k=>a.includes(k)))return a}}catch(e){}return CK.slice()})();
-function cwGet(){try{const a=JSON.parse(localStorage.tp_colw);if(Array.isArray(a)){if(a.length===10)a.push(CW0[CW0.length-1]);if(a.length===11)a.splice(2,0,CW0[2]);if(a.length===12)a.splice(3,0,CW0[3]);if(a.length===CW0.length)return a}}catch(e){}return CW0.slice()}
+function cwGet(){let a=null;try{a=JSON.parse(localStorage.tp_colw);if(Array.isArray(a)){if(a.length===10)a.push(CW0[CW0.length-1]);if(a.length===11)a.splice(2,0,CW0[2]);if(a.length===12)a.splice(3,0,CW0[3]);if(a.length!==CW0.length)a=null}else a=null}catch(e){a=null}
+if(!a)a=CW0.slice();if(localStorage.tp_colv!=="2"){["pos","edc"].forEach(k=>{a[CK.indexOf(k)]=CW0[CK.indexOf(k)]});localStorage.tp_colw=JSON.stringify(a);localStorage.tp_colv="2"}return a}
 function cwApply(a){$("#cg").innerHTML=ORD.map(k=>k==="note"?"<col>":`<col style="width:${a[CK.indexOf(k)]}px">`).join("");$("#tt").style.cssText=`width:100%;min-width:${a.reduce((x,y)=>x+y,0)}px`}
 function headInit(){const a=cwGet();$("#hr").innerHTML=ORD.map(k=>`<th data-k="${k}" draggable="true" title="拖曳可調整欄位順序">${CN[k]}</th>`).join("");cwApply(a);
 $("#hr").querySelectorAll("th").forEach(th=>{const k=th.dataset.k,i=CK.indexOf(k),h=document.createElement("div");h.className="rz";th.appendChild(h);
@@ -288,6 +299,57 @@ $("#go").onclick=async()=>{const by=$("#op").value;if(!by){alert("請先選擇�
 const map={tenants:"tenants",registers:"registers",edc:"edc",events:"events",notes:"notes"},lg=t=>{$("#log").textContent+="\n"+t};
 try{for(const k of Object.keys(map)){const a=seed[k]||[];for(let i=0;i<a.length;i+=400){const b=db.batch();a.slice(i,i+400).forEach(x=>{const{id,...d}=x;b.set(db.collection(C[k]).doc(id),{...d,createdAt:ts(),updatedAt:ts(),updatedBy:"匯入："+by})});await b.commit();lg(`${k}：${Math.min(i+400,a.length)}/${a.length}`)}}
 lg("完成，重新載入資料…");await boot();lg("已載入")}catch(e){lg("失敗："+e.message)}$("#go").disabled=false};
+
+
+// ---------- 進撤櫃計畫
+const PD=d=>d?String(d).slice(0,10):"",z2=n=>String(n).padStart(2,"0"),PTD=()=>{const d=new Date();return`${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())}`};
+let PYR=new Date().getFullYear(),PMO=new Date().getMonth()+1;
+function planItems(){const it=[];Object.values(D.tenants).forEach(t=>{if(t.isVirtual||t.status==="虛擬"||t.status==="已撤櫃"||t.moveOutSkip)return;const d=PD(t.moveOutDate||t.contractEnd);if(d)it.push({k:"out",d,id:t.id,name:t.name,man:!!t.moveOutDate,note:t.moveOutNote||""})});
+Object.values(D.plans).forEach(p=>{if(PD(p.installDate))it.push({k:"in",d:PD(p.installDate),id:p.id,name:p.name,eq:p.equipment||""});if(PD(p.openDate))it.push({k:"open",d:PD(p.openDate),id:p.id,name:p.name,eq:p.equipment||""})});return it}
+const pchip=x=>`<div class="pc ${x.k}${x.k==="out"?(x.man?" man":" est"):""}" data-k="${x.k}" data-id="${esc(x.id)}" title="${esc(x.name+(x.note?"｜"+x.note:"")+(x.eq?"｜"+x.eq:""))}">${x.k==="out"?"撤":x.k==="in"?"裝":"開"} ${esc(x.name)}${x.eq?" · "+esc(x.eq):""}</div>`;
+function planRender(){const it=planItems(),by={},st={},td=PTD(),cm=td.slice(0,7);it.forEach(x=>(by[x.d]=by[x.d]||[]).push(x));
+const bump=(m,f)=>{(st[m]=st[m]||{i:0,o:0})[f]++};Object.values(D.plans).forEach(p=>{const d=PD(p.installDate)||PD(p.openDate);if(d)bump(d.slice(0,7),"i")});it.filter(x=>x.k==="out").forEach(x=>bump(x.d.slice(0,7),"o"));
+let ti=0,to=0;const cards=Array.from({length:12},(_,i)=>{const m=`${PYR}-${z2(i+1)}`,s=st[m]||{i:0,o:0};ti+=s.i;to+=s.o;return`<button class="mc${PMO===i+1?" on":""}${m===cm?" cur":""}" data-m="${i+1}"><b>${i+1}月</b><span class="ci">進櫃 ${s.i}</span><span class="co">撤櫃 ${s.o}</span></button>`}).join("");
+const first=new Date(PYR,PMO-1,1).getDay(),days=new Date(PYR,PMO,0).getDate();let cal=["日","一","二","三","四","五","六"].map(w=>`<div class="wk">${w}</div>`).join("")+'<div class="bl"></div>'.repeat(first);
+for(let d=1;d<=days;d++){const ds=`${PYR}-${z2(PMO)}-${z2(d)}`,L=(by[ds]||[]).sort((a,b)=>({out:0,in:1,open:2}[a.k]-{out:0,in:1,open:2}[b.k])||(b.man?1:0)-(a.man?1:0));
+cal+=`<div class="pd${ds===td?" td":""}"><div class="dn2" data-d="${ds}">${d}</div>${L.slice(0,4).map(pchip).join("")}${L.length>4?`<div class="more" data-d="${ds}">+${L.length-4} 更多</div>`:""}</div>`}
+$("#pcont").innerHTML=`<div class="pbar"><button class="s" id="pyp">‹</button><b style="font-size:16px">${PYR} 年</b><button class="s" id="pyn">›</button><span style="color:#475569">全年合計：進櫃 <b class="ci" style="color:#1d4ed8">${ti}</b>　撤櫃 <b style="color:#b91c1c">${to}</b></span><span class="sp"></span><button class="p" id="padd">＋新增進櫃</button></div>
+<div class="mcs">${cards}</div>
+<div class="pbar"><button class="s" id="pmp">‹</button><h2>${PYR} 年 ${PMO} 月</h2><button class="s" id="pmn">›</button><button class="s" id="pto">今天</button>
+<span class="lg"><span><span class="pc out est" style="display:inline-block">撤</span> 預估撤櫃（依合約到期日）</span><span><span class="pc out man" style="display:inline-block">撤</span> 已確認撤櫃日</span><span><span class="pc in" style="display:inline-block">裝</span> 安裝日</span><span><span class="pc open" style="display:inline-block">開</span> 開幕日</span></span></div>
+<div class="cal">${cal}</div>`}
+$("#v-plan").onclick=e=>{const b=e.target,x=b.closest("button,.pc,.more,.dn2");if(!x)return;
+if(x.id==="pyp"){PYR--;planRender();return}if(x.id==="pyn"){PYR++;planRender();return}
+if(x.id==="pmp"){PMO--;if(PMO<1){PMO=12;PYR--}planRender();return}if(x.id==="pmn"){PMO++;if(PMO>12){PMO=1;PYR++}planRender();return}
+if(x.id==="pto"){const d=new Date();PYR=d.getFullYear();PMO=d.getMonth()+1;planRender();return}
+if(x.id==="padd"){openPlan(null);return}
+if(x.classList.contains("mc")){PMO=+x.dataset.m;planRender();return}
+if(x.classList.contains("pc")){if(x.dataset.id)x.dataset.k==="out"?openMoveOut(x.dataset.id):openPlan(x.dataset.id);return}
+if(x.dataset.d)openDay(x.dataset.d)};
+function openMoveOut(id){const t=D.tenants[id];if(!t)return;const eff=PD(t.moveOutDate||t.contractEnd);$("#ad").dataset.k="moveout";$("#ad").dataset.id=id;
+$("#ad").innerHTML=`<b style="font-size:16px">撤櫃日調整</b><p>${esc(t.tenantNo||"")} ${esc(t.name)}<br><span class="pv">合約到期日：${esc(PD(t.contractEnd)||"—")}（預估撤櫃日依此）</span></p>
+<div id="af"><label>撤櫃日<input type="date" id="mdt" value="${esc(eff)}"></label><label>來源備註<input id="mnt" value="${esc(t.moveOutNote||"")}" placeholder="例如：樓管 Email 12/05 通知"></label>
+<label>不列入<span><input type="checkbox" id="msk"${t.moveOutSkip?" checked":""}> 已續約／不撤櫃</span></label></div>
+<div class="bar"><button class="p" id="mos">儲存</button><button class="s" id="mor">恢復預估</button><button class="s" id="mot">開啟專櫃</button><button class="s" id="ax">取消</button></div>`;$("#am").style.display="block"}
+function openPlan(id){const p=id?D.plans[id]:{};$("#ad").dataset.k="plan";$("#ad").dataset.id=id||"";
+$("#ad").innerHTML=`<b style="font-size:16px">${id?"編輯":"新增"}進櫃計畫</b><div id="af"><label>專櫃<input id="pn" list="ptn" value="${esc(p.name||"")}" placeholder="櫃名（可選現有專櫃）"></label>
+<label>安裝日<input type="date" id="pi" value="${esc(PD(p.installDate))}"></label><label>開幕日<input type="date" id="po" value="${esc(PD(p.openDate))}"></label>
+<label>設備類型<input id="pe" list="pdl" value="${esc(p.equipment||"")}" placeholder="例如：PP-9635 ×2、EDC"></label><label>備註<input id="pt" value="${esc(p.note||"")}"></label></div>
+<datalist id="ptn">${Object.values(D.tenants).filter(t=>!t.isVirtual).map(t=>`<option value="${esc(t.name)}">${esc(t.tenantNo||"")}</option>`).join("")}</datalist><datalist id="pdl">${["PP-9635","大黑","mPOS","紀念品POS","人工售票","KIOSK","EDC","PP-9635 + EDC"].map(x=>`<option>${x}</option>`).join("")}</datalist>
+<div class="bar"><button class="p" id="pls">儲存</button>${id?'<button class="s d" id="pld">刪除</button>':""}<button class="s" id="ax">取消</button></div>`;$("#am").style.display="block"}
+function openDay(d){const L=planItems().filter(x=>x.d===d);$("#ad").dataset.k="day";
+$("#ad").innerHTML=`<b style="font-size:16px">${esc(d)}（${L.length} 項）</b><div class="dl2" id="dl2">${L.map(pchip).join("")||"沒有項目"}</div><div class="bar"><button class="s" id="ax">關閉</button></div>`;$("#am").style.display="block"}
+async function planClick(e){const b=e.target,k=$("#ad").dataset.k,id=$("#ad").dataset.id,cl=()=>{$("#am").style.display="none";planRender()};
+if(k==="day"){const c=b.closest(".pc");if(c){c.dataset.k==="out"?openMoveOut(c.dataset.id):openPlan(c.dataset.id)}return}
+if(b.id==="pls"&&k==="plan"){const v=n=>$("#"+n).value.trim(),name=v("pn");if(!name){alert("請輸入專櫃名稱");return}if(!v("pi")&&!v("po")){alert("請至少填入安裝日或開幕日");return}
+const t=Object.values(D.tenants).find(x=>x.name===name||x.tenantNo===name),d={name,installDate:v("pi")||null,openDate:v("po")||null,equipment:v("pe")||null,note:v("pt")||null,tenantId:t?t.id:null};if(!id)d.createdBy=$("#op").value;
+if(await busy(b,()=>put("plans",id||"p"+Date.now(),d))){toast("已儲存進櫃計畫");cl()}return}
+if(b.id==="pld"&&k==="plan"){if(await busy(b,()=>del("plans",id))){toast("已刪除");cl()}return}
+if(k==="moveout"){
+if(b.id==="mos"){const d=$("#mdt").value,sk=$("#msk").checked;if(!d&&!sk){alert("請選擇撤櫃日");return}if(await busy(b,()=>put("tenants",id,{moveOutDate:d||null,moveOutNote:$("#mnt").value.trim()||null,moveOutSkip:sk}))){toast("已更新撤櫃日");cl()}return}
+if(b.id==="mor"){if(await busy(b,()=>put("tenants",id,{moveOutDate:null,moveOutNote:null,moveOutSkip:false}))){toast("已恢復為合約到期日");cl()}return}
+if(b.id==="mot"){$("#am").style.display="none";openT(id)}}}
+$("#am").addEventListener("click",planClick);
 
 // ---------- OMS import (EDC)
 const omN=s=>String(s??"").replace(/[\s\u3000*＊]/g,"").toLowerCase();

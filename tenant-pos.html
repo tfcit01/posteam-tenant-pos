@@ -353,6 +353,30 @@ if(b.id==="mor"){if(await busy(b,()=>put("tenants",id,{moveOutDate:null,moveOutN
 if(b.id==="mot"){$("#am").style.display="none";openT(id)}}}
 $("#am").addEventListener("click",planClick);
 
+
+// ---------- 匯入紀錄檔（Excel）
+let LASTREP=null;
+const REPMSG='<p>已自動下載「匯入紀錄檔」（Excel），內含新增、更新、略過、與系統不同未覆蓋、警告等明細，供你核對。<button class="s" id="omrep">重新下載</button></p>';
+const omNow=()=>{const d=new Date(),a=`${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())}`,b=`${z2(d.getHours())}:${z2(d.getMinutes())}`;return{s:a+" "+b,f:a.replace(/-/g,"")+"_"+b.replace(":","")}};
+function omXlsx(fname,sheets){const wb=XLSX.utils.book_new();sheets.filter(([n,r],i)=>i===0||r.length>1).forEach(([n,r])=>{const ws=XLSX.utils.aoa_to_sheet(r);ws["!cols"]=r[0].map((_,i)=>({wch:Math.min(70,Math.max(8,...r.map(x=>{const v=String(x[i]??"");return[...v].reduce((a,c)=>a+(c.charCodeAt(0)>255?2:1),0)+2})))}));XLSX.utils.book_append_sheet(wb,ws,n)});XLSX.writeFile(wb,fname)}
+const omSplit=a=>[["對象","說明"],...a.map(x=>{const m=/^([^：]+)：(.*)$/.exec(x);return m?[m[1],m[2]]:["",x]})];
+function omRepEdc(pl,acq,swap,by,file,nr,t0){const H=["檔案列","POS機號","EDC代碼","收單行","有線/無線","IP","IP註記","紅利_TID","分期_TID","銀聯_TID","AE_TID","起始日","截止日"],
+row=i=>[i.x.row,i.x.pos,i.x.tid,acq,i.data.kind,i.data.ip||"",i.data.ipNote||"",i.data["紅利_TID"]||"",i.data["分期_TID"]||"",i.data["銀聯_TID"]||"",i.data["AE_TID"]||"",i.data.validFrom||"",i.data.validTo||""],
+nw=pl.items.filter(i=>!i.ex),up=pl.items.filter(i=>i.ex);
+return[["摘要",[["項目","內容"],["匯入時間",t0],["操作人",by],["檔案",file],["資料類型",acq+"EDC資料"],["全館換機",swap?"是":"否"],["檔案有效資料",nr+" 筆"],["新增 EDC",nw.length+" 筆"],["更新 EDC",up.length+" 筆（其中改綁 POS "+up.filter(i=>i.rebind).length+" 筆）"],["全館換機刪除",pl.clear.length+" 筆（其中 "+pl.readd+" 筆重新加入）"],["查無 POS，略過",pl.missing.length+" 筆"],["警告",pl.warns.length+" 則"]]],
+["新增EDC",[H,...nw.map(row)]],["更新EDC",[[...H,"原綁定POS","是否改綁"],...up.map(i=>[...row(i),i.ex.registerNo||"",i.rebind?"是":""])]],
+["全館換機刪除",[["EDC ID","TID","收單行","有線/無線","原綁定POS","是否重新加入"],...pl.clear.map(e=>[e.id,e.tid,e.acquirer,e.kind||"",e.registerNo||"",pl.keys.has(e.id)?"是":""])]],
+["查無POS略過",[["檔案列","POS機號","EDC代碼","專櫃編號"],...pl.missing.map(x=>[x.row,x.pos,x.tid,x.tn||""])]],["警告",omSplit(pl.warns)]]}
+function omRepPos(pl,by,file,nr,t0){const tn=id=>{const t=D.tenants[id];return t?`${t.tenantNo||""} ${t.name}`.trim():id},nw=pl.regItems.filter(i=>!i.ex),up=pl.regItems.filter(i=>i.ex),ids=new Set([...pl.tUpd.keys(),...pl.floorUpd.map(f=>f.id)]),fl={};pl.floorUpd.forEach(f=>fl[f.id]=f);
+return[["摘要",[["項目","內容"],["匯入時間",t0],["操作人",by],["檔案",file],["資料類型","POS資料"],["檔案有效資料",nr+" 筆"],["新增 POS",nw.length+" 台"],["更新 POS",up.length+" 台（改掛專櫃 "+pl.movedN+"、IP 以檔案為準 "+pl.ipChg.length+"）"],["新增專櫃",pl.newT.size+" 個"],["更新專櫃",ids.size+" 個"],["隨 POS 改專櫃的 EDC",pl.edcMove.length+" 筆"],["EDC 改為「---」",pl.kindFix.length+" 筆"],["與系統不同、未覆蓋",pl.diffs.length+" 則"],["警告",pl.warns.length+" 則"]]],
+["新增POS",[["檔案列","POS機號","專櫃編號","專櫃名稱","機型","IP","IP註記","狀態","起始日","終止日","WIFI-AP"],...nw.map(i=>[i.x.row,i.x.pos,i.x.tn,i.x.tname,i.d.model||"",i.d.ip||"",i.d.ipNote||"",i.d.status,i.d.validFrom||"",i.d.validTo||"",i.d.wifiAp||""])]],
+["更新POS",[["檔案列","POS機號","原專櫃","新專櫃","是否改掛專櫃","原IP","新IP","補機型","狀態"],...up.map(i=>[i.x.row,i.x.pos,tn(i.ex.tenantId),tn(i.d.tenantId),i.moved?"是":"",i.ex.ip||"",i.d.ip||"（未變）",i.fill?i.d.model:"",i.d.status])]],
+["新增專櫃",[["櫃號","櫃名","類型","合約到期日","分機","樓層"],...[...pl.newT.values()].map(v=>[v.id,v.data.name,v.data.category||"",v.data.contractEnd||"",v.data.phone||"",v.data.floor||""])]],
+["更新專櫃",[["櫃號","櫃名","合約到期日（原）","合約到期日（新）","補分機","補類型","樓層（原）","樓層（新）"],...[...ids].map(id=>{const t=D.tenants[id]||{},u=(pl.tUpd.get(id)||{u:{}}).u,f=fl[id];return[t.tenantNo||id,t.name||"",u.contractEnd?(pl.tUpd.get(id).t.contractEnd||""):"",u.contractEnd||"",u.phone||"",u.category||"",f?(f.t.floor||""):"",f?f.f:""]})]],
+["隨POS改專櫃的EDC",[["EDC","POS機號","原專櫃","新專櫃"],...pl.edcMove.map(m=>[m.e.id,m.e.registerNo,tn(m.e.tenantId),tn(m.tid)])]],
+["EDC改為---",[["EDC","POS機號"],...pl.kindFix.map(e=>[e.id,e.registerNo])]],
+["差異未覆蓋",omSplit(pl.diffs)],["IP變更",omSplit(pl.ipChg)],["警告",omSplit(pl.warns)]]}
+
 // ---------- OMS import (EDC)
 const omN=s=>String(s??"").replace(/[\s\u3000*＊]/g,"").toLowerCase();
 const omS=v=>typeof v==="number"?String(v):String(v??"").replace(/[\s\u3000]+/g," ").trim();
@@ -407,8 +431,8 @@ if(o.t==="del")b.delete(ref);else b.set(ref,{...o.data,updatedAt:ts(),updatedBy:
 const add=pl.items.filter(i=>!i.ex).length;
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"oms-import",act:"oms",before:null,after:{acquirer:acq,file:OM.file,swap,added:add,updated:pl.items.length-add,rebind:pl.items.filter(i=>i.rebind).length,cleared:pl.clear.length,missingPos:pl.missing.length,warnings:pl.warns.length}});
 ops.forEach(o=>{if(o.t==="del")delete D.edc[o.id];else D.edc[o.id]={...(o.t==="merge"?D.edc[o.id]:{}),...o.data,id:o.id}});
-$("#omr").innerHTML=`<p>✓ 匯入完成：新增 ${add} 筆、更新 ${pl.items.length-add} 筆${swap?`、刪除 ${pl.clear.length-pl.readd} 筆（另有 ${pl.readd} 筆重新加入）`:""}。查無 POS 略過 ${pl.missing.length} 筆。</p>`;OM=null;render();toast("OMS 匯入完成");return true}catch(x){alert("匯入失敗："+x.message);return false}}
-$("#omr").onclick=async e=>{const b=e.target;if(OM&&OM.kind==="pos")return omClickPos(e);if(!OM||!OM.pl)return;const pl=OM.pl,acq=$("#omt").value,swap=$("#omc").checked;
+$("#omr").innerHTML=`<p>✓ 匯入完成：新增 ${add} 筆、更新 ${pl.items.length-add} 筆${swap?`、刪除 ${pl.clear.length-pl.readd} 筆（另有 ${pl.readd} 筆重新加入）`:""}。查無 POS 略過 ${pl.missing.length} 筆。</p>`;const file=OM.file,nr=OM.rows.length,t0=omNow();LASTREP=()=>omXlsx(`OMS匯入紀錄_${acq}EDC_${t0.f}.xlsx`,omRepEdc(pl,acq,swap,by,file,nr,t0.s));LASTREP();$("#omr").insertAdjacentHTML("beforeend",REPMSG);OM=null;render();toast("OMS 匯入完成");return true}catch(x){alert("匯入失敗："+x.message);return false}}
+$("#omr").onclick=async e=>{const b=e.target;if(b.id==="omrep"&&LASTREP){LASTREP();return}if(OM&&OM.kind==="pos")return omClickPos(e);if(!OM||!OM.pl)return;const pl=OM.pl,acq=$("#omt").value,swap=$("#omc").checked;
 if(b.id==="omcsv"){const R=[["類型","檔案列","POS機號","EDC代碼","說明"]];pl.missing.forEach(x=>R.push(["查無POS略過",x.row,x.pos,x.tid,x.tn]));pl.warns.forEach(w=>R.push(["警告","","","",w]));
 pl.clear.forEach(x=>R.push(["將清除（全館換機）","",x.registerNo,x.tid,x.id]));pl.items.forEach(i=>R.push([i.ex?(i.rebind?"更新（改綁）":"更新"):"新增",i.x.row,i.x.pos,i.x.tid,""]));
 const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+R.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n")],{type:"text/csv"}));a.download="OMS匯入報告_"+acq+".csv";a.click();return}
@@ -484,7 +508,7 @@ b.set(ref,{...o.data,updatedAt:ts(),updatedBy:"OMS匯入："+by,...(o.t==="set"?
 const nw=pl.regItems.filter(i=>!i.ex).length;
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"oms-pos-import",act:"oms",before:null,after:{file:OM.file,newPos:nw,updatedPos:pl.regItems.length-nw,moved:pl.movedN,newTenants:pl.newT.size,tenantUpdates:pl.tUpd.size,floorUpdates:pl.floorUpd.length,edcMoved:pl.edcMove.length,diffs:pl.diffs.length,warnings:pl.warns.length}});
 ops.forEach(o=>{D[o.c][o.id]={...(o.t==="merge"?D[o.c][o.id]:{}),...o.data,id:o.id}});
-$("#omr").innerHTML=`<p>✓ 匯入完成：新增 POS ${nw} 台、更新 ${pl.regItems.length-nw} 台、新增專櫃 ${pl.newT.size} 個、更新專櫃 ${ids.size} 個。</p>`;OM=null;fillFl();render();toast("OMS POS 匯入完成");return true}catch(x){alert("匯入失敗："+x.message);return false}}
+$("#omr").innerHTML=`<p>✓ 匯入完成：新增 POS ${nw} 台、更新 ${pl.regItems.length-nw} 台、新增專櫃 ${pl.newT.size} 個、更新專櫃 ${ids.size} 個。</p>`;const file=OM.file,nr=OM.rows.length,t0=omNow();LASTREP=()=>omXlsx(`OMS匯入紀錄_POS_${t0.f}.xlsx`,omRepPos(pl,by,file,nr,t0.s));LASTREP();$("#omr").insertAdjacentHTML("beforeend",REPMSG);OM=null;fillFl();render();toast("OMS POS 匯入完成");return true}catch(x){alert("匯入失敗："+x.message);return false}}
 async function omClickPos(e){const b=e.target;if(!OM||!OM.pl)return;if(b.id==="omfl"){OM.flr=b.checked;omShowPos();return}const pl=OM.pl;
 if(b.id==="omcsv"){const R=[["類型","檔案列","POS機號","專櫃","說明"]];pl.newT.forEach(v=>R.push(["新增專櫃","","",v.id,v.data.name]));
 pl.regItems.forEach(i=>R.push([i.ex?(i.moved?"更新（改掛專櫃）":"更新"):"新增 POS",i.x.row,i.x.pos,i.x.tn,i.x.tname]));pl.ipChg.forEach(w=>R.push(["IP 變更","","","",w]));pl.diffs.forEach(w=>R.push(["差異未覆蓋","","","",w]));pl.warns.forEach(w=>R.push(["警告","","","",w]));

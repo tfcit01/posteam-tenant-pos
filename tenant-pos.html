@@ -204,13 +204,20 @@ try{await db.collection(C[col]).doc(id).delete();await db.collection(C.log).add(
 delete D[col][id];return true}
 function warn(col,d,id){const w=[];
 if(col==="registers"){if(d.ip&&!/^\d{1,3}\.\d{1,3}$/.test(d.ip))w.push("IP 格式應為 數字.數字");
-if(d.ip&&Object.values(D.registers).some(r=>r.id!==id&&r.ip===d.ip))w.push("IP "+d.ip+" 已被其他機器使用");
+if(d.ip&&Object.values(D.registers).some(r=>r.id!==id&&r.status!=="停用"&&r.ip===d.ip))w.push("IP "+d.ip+" 已被其他機器使用");
 const p=PFX[(D.tenants[d.tenantId]||{}).floor];if(p&&d.model!=="mPOS"&&d.ip&&d.ip.split(".")[0]!==p)w.push(`IP 前綴與樓層規則不符（應為 ${p}.x）`)}
 if(col==="edc"){if(!/^\d{8}$/.test(d.tid))w.push("TID 應為 8 碼數字");if(Object.values(D.edc).some(e=>e.id!==id&&e.tid===d.tid&&e.acquirer===d.acquirer))w.push("同收單行已有相同 TID")}
 if(col==="tenants"){if(d.tenantNo&&!/^[A-Z]\d{4}$/.test(d.tenantNo))w.push("櫃號格式應為 1 英文字母＋4 位數字");if(d.tenantNo&&Object.values(D.tenants).some(t=>t.id!==id&&t.tenantNo===d.tenantNo))w.push("櫃號已存在")}
 return w}
 const val=tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.type==="checkbox"?i.checked:(i.value.trim()||null));return o};
 // ---------- tenant detail
+let TNOTE=null;
+async function syncTenantStatus(T){const t=D.tenants[T];if(!t||t.isVirtual||t.status==="虛擬")return null;const all=[...regsOf(T),...edcOf(T)];if(!all.length)return null;const act=all.some(x=>x.status!=="停用");
+if(!act&&t.status!=="已撤櫃"){if(await put("tenants",T,{status:"已撤櫃"}))return"所有設備皆已停用，專櫃狀態自動改為「已撤櫃」"}
+else if(act&&t.status==="已撤櫃"){if(await put("tenants",T,{status:"營業中"}))return"有設備啟用，專櫃狀態自動改回「營業中」"}return null}
+async function tenantStatusChange(sel){const T=$("#md").dataset.t,t=D.tenants[T];if(sel.value!=="已撤櫃")return;
+if(!confirm("將專櫃狀態改為「已撤櫃」？\n項下所有 POS 與 EDC 會一併設為停用，POS 的 IP 也會清除。")){sel.value=t.status||"營業中";return}
+if(await saveRow("tenants",T,val($("#tf")),T)){toast("專櫃已撤櫃"+(CASC?`；項下 ${CASC.regs} 台 POS、${CASC.edcs} 台 EDC 已停用`:""));CASC=null;openT(T)}else sel.value=t.status||"營業中"}
 let ESORT=null,DIRTY=false;const EH=[["tid","TID"],["acquirer","收單行"],["kind","有線/無線"],["registerNo","綁定機號"],["purpose","用途"],["status","狀態"]];
 const mposOf=e=>{const r=Object.values(D.registers).find(x=>x.registerNo===e.registerNo);return e.kind==="---"||(!!r&&r.model==="mPOS")},ev=(e,k)=>k==="kind"&&mposOf(e)?"---":(e[k]||"");
 const ecmp=(a,b)=>{const k=ESORT.k,x=String(ev(a,k)),y=String(ev(b,k));if(!x!==!y)return x?-1:1;return x.localeCompare(y,"zh-Hant",{numeric:true})*ESORT.dir};
@@ -219,11 +226,11 @@ async function busy(b,fn){const t=b.textContent;b.disabled=true;b.textContent="�
 const edcTip=e=>["紅利_TID","分期_TID","銀聯_TID","AE_TID"].filter(k=>e[k]).map(k=>k+"："+e[k]).concat(e.ip?["IP："+e.ip]:[],(e.validFrom||e.validTo)?["有效期間："+(e.validFrom||"")+" ~ "+(e.validTo||"")]:[]).join("｜");
 const tm=x=>{const d=x&&x.toDate?x.toDate():(x instanceof Date?x:(x&&x.seconds?new Date(x.seconds*1000):null));if(!d||isNaN(d))return"";const z=n=>String(n).padStart(2,"0");return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
 async function saveRow(c,id,d,T){
-if(c==="registers"){if(!d.registerNo){alert("請輸入機號");return false}if(!id){id=d.registerNo;if(D.registers[id]){alert("機號已存在");return false}}d.tenantId=T;Object.assign(d,locFields(d));const ex0=D.registers[id];if(ex0&&(ex0.flags||[]).includes("IP待核"))d.flags=ex0.flags.filter(f=>f!=="IP待核")}
+if(c==="registers"){if(!d.registerNo){alert("請輸入機號");return false}if(!id){id=d.registerNo;if(D.registers[id]){alert("機號已存在");return false}}if(d.status==="停用")d.ip=null;d.tenantId=T;Object.assign(d,locFields(d));const ex0=D.registers[id];if(ex0&&(ex0.flags||[]).includes("IP待核"))d.flags=ex0.flags.filter(f=>f!=="IP待核")}
 if(c==="edc"){if(!d.tid){alert("請輸入 TID");return false}if(!id){id=d.acquirer+"-"+d.tid;if(D.edc[id])id+="#"+(Date.now()%1000)}d.tenantId=T;{const rg=Object.values(D.registers).find(x=>x.registerNo===d.registerNo);if(rg&&rg.model==="mPOS")d.kind="---";else if(d.kind==="---")d.kind="有線"}}
 if(c==="tenants"){if(!d.name){alert("請輸入櫃名");return false}d.isVirtual=d.status==="虛擬";const old=D.tenants[id];if(old&&d.floor!==(old.floor||null)&&!d.floorLocked&&confirm("樓層已手動修改，是否固定此樓層（之後不再依機號自動更新）？"))d.floorLocked=true}
 const w=warn(c,d,id);if(w.length&&!confirm(w.join("\n")+"\n\n仍要儲存？"))return false;
-if(!(await put(c,id,d)))return false;if(c==="tenants"){CASC=await cascadeOld([id]);if(!CASC.regs&&!CASC.edcs)CASC=null}if(c==="registers"){await syncFloor(T);const rr=D.registers[id];if(rr&&rr.model==="mPOS")for(const e of Object.values(D.edc).filter(x=>x.registerNo===rr.registerNo&&x.kind!=="---"))await put("edc",e.id,{kind:"---"})}return true}
+if(!(await put(c,id,d)))return false;if(c==="tenants"){CASC=await cascadeOld([id]);if(!CASC.regs&&!CASC.edcs)CASC=null}if(c==="registers"||c==="edc")TNOTE=await syncTenantStatus(T);if(c==="registers"){await syncFloor(T);const rr=D.registers[id];if(rr&&rr.model==="mPOS")for(const e of Object.values(D.edc).filter(x=>x.registerNo===rr.registerNo&&x.kind!=="---"))await put("edc",e.id,{kind:"---"})}return true}
 function openT(id){curT=id;DIRTY=false;const t=D.tenants[id];if(!t)return;
 const rs=regsOf(id).sort((a,b)=>String(a.registerNo).localeCompare(String(b.registerNo))),ord={};rs.forEach((r,i)=>ord[r.registerNo]=i);
 const es=edcOf(id).sort((a,b)=>(ord[a.registerNo]??999)-(ord[b.registerNo]??999)||String(a.tid).localeCompare(String(b.tid)));if(ESORT)es.sort(ecmp);const ns=notesOf("tenant",id),ea=es.filter(x=>x.status!=="停用"&&!mposOf(x)),mp=es.filter(x=>x.status!=="停用"&&mposOf(x)).length,sp=es.filter(x=>x.status==="停用").length;
@@ -245,7 +252,7 @@ ${f("openedAt","開幕日","date")}${f("contractEnd","合約到期日","date")}$
 <div class="bar" id="nf"><select data-k="category">${opts(NC,"")}</select><input data-k="content" size="60" placeholder="新增備註內容"><button class="s" id="an">新增備註</button></div>`;
 $("#mod").style.display="block";$("#md").dataset.t=id;
 $("#md").oninput=()=>{DIRTY=true};
-$("#md").onchange=e=>{const t=e.target,k=t.dataset.k,tr=t.closest('tr[data-c]');if(!tr||!["edc","registers"].includes(tr.dataset.c))return;if(k==="status")tr.classList.toggle("off",t.value==="停用");if(tr.dataset.c!=="edc")return;if(k==="acquirer")tr.querySelectorAll('[data-k="tid"],[data-k="acquirer"]').forEach(x=>x.dataset.ac=t.value);if(k==="kind")t.dataset.v=t.value;if(k==="registerNo"){const r=Object.values(D.registers).find(x=>x.registerNo===t.value);tr.dataset.m=r&&r.model==="mPOS"?"1":"0"}};
+$("#md").onchange=e=>{const t=e.target,k=t.dataset.k;if(t.closest("#tf")&&k==="status"){tenantStatusChange(t);return}const tr=t.closest('tr[data-c]');if(!tr||!["edc","registers"].includes(tr.dataset.c))return;if(k==="status"){tr.classList.toggle("off",t.value==="停用");if(tr.dataset.c==="registers"&&t.value==="停用"){const ip=tr.querySelector('[data-k="ip"]');if(ip)ip.value=""}}if(tr.dataset.c!=="edc")return;if(k==="acquirer")tr.querySelectorAll('[data-k="tid"],[data-k="acquirer"]').forEach(x=>x.dataset.ac=t.value);if(k==="kind")t.dataset.v=t.value;if(k==="registerNo"){const r=Object.values(D.registers).find(x=>x.registerNo===t.value);tr.dataset.m=r&&r.model==="mPOS"?"1":"0"}};
 $("#md").onclick=async e=>{const b=e.target,tr=b.closest("[data-c]"),T=$("#md").dataset.t;
 const th=b.closest("th[data-sk]");if(th){if(DIRTY&&!confirm("有尚未儲存的修改，排序會放棄這些修改。要繼續嗎？"))return;const k=th.dataset.sk;ESORT=!ESORT||ESORT.k!==k?{k,dir:1}:(ESORT.dir===1?{k,dir:-1}:null);openT(T);return}
 if(b.id==="cl"){$("#mod").style.display="none";render();fillFl();return}
@@ -253,8 +260,8 @@ if(b.id==="addb"){openAdd(T);return}
 if(b.id==="mg"){openMerge(T);return}
 if(b.id==="an"){const o=val($("#nf"));if(!o.content)return;const nid="n"+Date.now();if(await busy(b,()=>put("notes",nid,{scope:"tenant",targetId:T,category:o.category,content:o.content,source:"手動",createdBy:$("#op").value}))){toast("已新增備註");openT(T)}return}
 if(b.classList.contains("dn")){if(await busy(b,()=>del("notes",b.closest("p").dataset.id))){toast("已刪除備註");openT(T)}return}
-if(b.classList.contains("dl")){if(await busy(b,async()=>{const ok=await del(tr.dataset.c,tr.dataset.id);if(ok&&tr.dataset.c==="registers")await syncFloor(T);return ok})){toast("已刪除");openT(T)}return}
-if(b.classList.contains("sv")){const c=tr.dataset.c,hf=c==="registers"&&((D.registers[tr.dataset.id]||{}).flags||[]).includes("IP待核");if(await busy(b,()=>saveRow(c,tr.dataset.id,val(tr),T))){toast(c==="tenants"?"專櫃資料已儲存"+(CASC?`；舊櫃位項下 ${CASC.regs} 台 POS、${CASC.edcs} 台 EDC 已自動停用`:""):hf?"已儲存，IP 已確認":"已儲存");CASC=null;openT(T)}}}}
+if(b.classList.contains("dl")){if(await busy(b,async()=>{const ok=await del(tr.dataset.c,tr.dataset.id);if(ok&&tr.dataset.c==="registers")await syncFloor(T);if(ok)TNOTE=await syncTenantStatus(T);return ok})){toast("已刪除"+(TNOTE?"；"+TNOTE:""));TNOTE=null;openT(T)}return}
+if(b.classList.contains("sv")){const c=tr.dataset.c,hf=c==="registers"&&((D.registers[tr.dataset.id]||{}).flags||[]).includes("IP待核");if(await busy(b,()=>saveRow(c,tr.dataset.id,val(tr),T))){toast((c==="tenants"?"專櫃資料已儲存"+(CASC?`；項下 ${CASC.regs} 台 POS、${CASC.edcs} 台 EDC 已自動停用`:""):hf?"已儲存，IP 已確認":"已儲存")+(TNOTE?"；"+TNOTE:""));CASC=null;TNOTE=null;openT(T)}}}}
 // ---------- add dialog (POS / EDC)
 function openAdd(T,kind){kind=kind||"registers";const rs=regsOf(T),row=(l,h)=>`<label>${l}${h}</label>`;
 const body=kind==="registers"
@@ -311,21 +318,23 @@ lg("完成，重新載入資料…");await boot();lg("已載入")}catch(e){lg("�
 
 // ---------- 舊櫃位（合約已到期且已撤櫃）
 let CASC=null;
-async function cascadeOld(ids){const S=new Set((ids||Object.keys(D.tenants)).filter(id=>D.tenants[id]&&isOld(D.tenants[id])));if(!S.size)return{regs:0,edcs:0};
-const regs=Object.values(D.registers).filter(r=>S.has(r.tenantId)&&r.status!=="停用"),edcs=Object.values(D.edc).filter(e=>S.has(e.tenantId)&&e.status!=="停用");if(!regs.length&&!edcs.length)return{regs:0,edcs:0};
-const ops=[...regs.map(r=>["registers",r.id]),...edcs.map(e=>["edc",e.id])];
-try{for(let n=0;n<ops.length;n+=400){const b=db.batch();ops.slice(n,n+400).forEach(([c,id])=>b.set(db.collection(C[c]).doc(id),{status:"停用",updatedAt:ts(),updatedBy:"系統自動：舊櫃位停用"},{merge:true}));await b.commit()}
-await db.collection(C.log).add({at:ts(),by:"系統自動",col:"batch",id:"old-tenant-disable",act:"auto",before:null,after:{tenants:[...S],registers:regs.length,edc:edcs.length}});
-ops.forEach(([c,id])=>{D[c][id]={...D[c][id],status:"停用"}})}catch(e){alert("自動停用舊櫃位項下 POS／EDC 失敗："+e.message);return{regs:0,edcs:0}}
-return{regs:regs.length,edcs:edcs.length}}
+async function cascadeOld(ids){const S=new Set((ids||Object.keys(D.tenants)).filter(id=>D.tenants[id]&&D.tenants[id].status==="已撤櫃")),inScope=r=>ids?S.has(r.tenantId):true;
+const regs=Object.values(D.registers).filter(r=>S.has(r.tenantId)&&r.status!=="停用"),edcs=Object.values(D.edc).filter(e=>S.has(e.tenantId)&&e.status!=="停用"),
+ips=Object.values(D.registers).filter(r=>r.status==="停用"&&r.ip&&(ids?S.has(r.tenantId):true));
+if(!regs.length&&!edcs.length&&!ips.length)return{regs:0,edcs:0,ips:0};
+const ops=[...regs.map(r=>["registers",r.id,{status:"停用",ip:null}]),...ips.map(r=>["registers",r.id,{ip:null}]),...edcs.map(e=>["edc",e.id,{status:"停用"}])];
+try{for(let n=0;n<ops.length;n+=400){const b=db.batch();ops.slice(n,n+400).forEach(([c,id,d])=>b.set(db.collection(C[c]).doc(id),{...d,updatedAt:ts(),updatedBy:"系統自動：撤櫃／停用連動"},{merge:true}));await b.commit()}
+await db.collection(C.log).add({at:ts(),by:"系統自動",col:"batch",id:"auto-disable",act:"auto",before:null,after:{tenants:[...S].length,registers:regs.length,edc:edcs.length,ipCleared:ips.length}});
+ops.forEach(([c,id,d])=>{D[c][id]={...D[c][id],...d}})}catch(e){alert("自動停用設備失敗："+e.message);return{regs:0,edcs:0,ips:0}}
+return{regs:regs.length,edcs:edcs.length,ips:ips.length}}
 async function startupCheck(){const td=PTD(),act=await cascadeOld(),vt=t=>!t.isVirtual&&t.status!=="虛擬",all=Object.values(D.tenants).filter(t=>vt(t)&&t.contractEnd),
 A=all.filter(t=>t.status!=="已撤櫃"&&t.contractEnd<td).sort((a,b)=>a.contractEnd.localeCompare(b.contractEnd)),B=all.filter(t=>t.status==="已撤櫃"&&t.contractEnd>=td).sort((a,b)=>a.contractEnd.localeCompare(b.contractEnd));
-if(!A.length&&!B.length&&!act.regs&&!act.edcs)return;
+if(!A.length&&!B.length&&!act.regs&&!act.edcs&&!act.ips)return;
 const li=t=>`<div class="ck" data-id="${esc(t.id)}">${esc(t.tenantNo||"")}　${esc(t.name)}　<span style="color:#64748b">合約 ${esc(t.contractEnd)}　狀態 ${esc(t.status)}</span></div>`;
 $("#ckd").innerHTML=`<b style="font-size:17px;color:#b91c1c">⚠ 專櫃合約與狀態不一致，請確認</b>
 ${A.length?`<h3>合約已到期，但狀態尚未撤櫃（${A.length}）</h3><div class="dl2">${A.map(li).join("")}</div>`:""}
 ${B.length?`<h3>已撤櫃，但合約尚未到期（${B.length}）</h3><div class="dl2">${B.map(li).join("")}</div>`:""}
-${act.regs||act.edcs?`<p style="color:#166534">✓ 已自動將「合約已到期且已撤櫃」的舊櫃位項下 ${act.regs} 台 POS、${act.edcs} 台 EDC 改為停用。</p>`:""}
+${act.regs||act.edcs||act.ips?`<p style="color:#166534">✓ 已自動處理：已撤櫃專櫃項下 ${act.regs} 台 POS、${act.edcs} 台 EDC 改為停用；已停用 POS 清除 IP 共 ${act.ips} 台。</p>`:""}
 <p class="pv">續約請更新合約到期日；確定撤櫃請把狀態改為「已撤櫃」。點選專櫃可直接開啟。</p><div class="bar"><button class="p" id="ckx">知道了</button></div>`;$("#ckm").style.display="block"}
 $("#ckm").onclick=e=>{const b=e.target,c=b.closest(".ck");if(c){$("#ckm").style.display="none";openT(c.dataset.id);return}if(b.id==="ckx"||b===$("#ckm"))$("#ckm").style.display="none"};
 function oldRender(){const q=$("#oq").value.trim().toLowerCase(),fl=$("#ofl").value,rg={},ec={},olds=Object.values(D.tenants).filter(isOld);

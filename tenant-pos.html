@@ -63,6 +63,8 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover{background:#d5dbe3}
 .dl2{max-height:60vh;overflow:auto}.dl2 .pc{white-space:normal;margin:4px 0;font-size:13px}
 tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;padding:4px 8px;border-top:2px solid #94a3b8}
 #ckm{position:fixed;inset:0;background:#0007;display:none;z-index:8;overflow:auto}#ckd{background:#fff;max-width:780px;margin:5vh auto;padding:16px;border-radius:8px}.ck{padding:4px 8px;border:1px solid #cbd5e1;border-radius:4px;margin:3px 0;cursor:pointer}.ck:hover{background:#eff6ff}#ckd .dl2{max-height:26vh}#v-old{padding-left:16px}#ow{overflow:auto}
+.hs{font-size:11px;font-weight:400;color:#475569}
+#opm{position:fixed;inset:0;background:#1f3864;display:none;z-index:40}#opd{background:#fff;max-width:360px;margin:16vh auto;padding:22px;border-radius:8px;display:grid;gap:10px}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -96,6 +98,7 @@ tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;paddin
 <div id="mod"><div id="md"></div></div>
 <div id="am"><div id="ad"></div></div>
 <div id="toast"></div>
+<div id="opm"><div id="opd"><b style="font-size:17px">登入操作人</b><span class="pv">請選擇你的姓名（第一次使用可直接輸入新增）。之後所有修改都會記錄在你名下；關閉瀏覽器後需重新登入。</span><select id="ops"></select><input id="opn" placeholder="或輸入新的操作人姓名"><button class="p" id="opg">登入</button></div></div>
 <div id="ckm"><div id="ckd"></div></div>
 <script>
 const FB={apiKey:"AIzaSyApAO5NwuoXSJtO3y53taHLPgDxYk32v8E",authDomain:"posteam-tenant.firebaseapp.com",projectId:"posteam-tenant"}; // ← 填入 Firebase 設定
@@ -114,10 +117,10 @@ $("#pw").onkeydown=e=>{if(e.key==="Enter")$("#lb").click()};
 auth.onAuthStateChanged(u=>{$("#login").hidden=!!u;if(u)boot()});
 async function boot(){msg("載入中…");try{for(const k of Object.keys(D)){D[k]={};(await db.collection(C[k]).get()).forEach(d=>D[k][d.id]={...d.data(),id:d.id})}
 const m=await db.collection(C.meta).doc("operators").get();OPS=m.exists?m.data().list:[];}catch(e){msg("載入失敗："+e.message);return}
-fillOps();fillFl();render();msg("");startupCheck()}
-function fillOps(){const v=localStorage.op||"";$("#op").innerHTML=opts([""].concat(OPS),v)}
-$("#op").onchange=e=>localStorage.op=e.target.value;
-$("#addop").onclick=async()=>{const n=prompt("新增操作人姓名"),nm=(n||"").trim();if(!nm||OPS.includes(nm))return;try{await db.collection(C.meta).doc("operators").set({list:[...OPS,nm]});OPS.push(nm);localStorage.op=nm;fillOps()}catch(e){alert("新增失敗："+e.message)}};
+fillOps();fillFl();render();msg("");sessionStorage.op?startupCheck():askOperator(startupCheck)}
+function fillOps(){const v=sessionStorage.op||"";$("#op").innerHTML=opts([""].concat(OPS),v)}
+$("#op").onchange=e=>sessionStorage.op=e.target.value;
+$("#addop").onclick=async()=>{const n=prompt("新增操作人姓名"),nm=(n||"").trim();if(!nm||OPS.includes(nm))return;try{await db.collection(C.meta).doc("operators").set({list:[...OPS,nm]});OPS.push(nm);sessionStorage.op=nm;fillOps()}catch(e){alert("新增失敗："+e.message)}};
 function fillFl(){const s=new Set(Object.values(D.tenants).filter(t=>!isOld(t)).map(t=>t.floor).filter(Boolean));$("#fl").innerHTML='<option value="">全部樓層</option>'+opts([...s].sort((a,b)=>fo(a)-fo(b)||a.localeCompare(b)))}
 function showTab(v){document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["tenants","plan","old","search","import"].forEach(x=>$("#v-"+x).hidden=x!==v);if(v==="plan")planRender();if(v==="old")oldRender()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.v));
@@ -139,7 +142,7 @@ function tenantFloor(regs){const ok=regs.filter(r=>!skipV(r)),cnt=a=>{const c={}
 return cnt(ok.filter(r=>r.model!=="mPOS"))||cnt(ok)}
 async function syncFloor(tid){const t=D.tenants[tid];if(!t||t.floorLocked)return;const f=tenantFloor(regsOf(tid));if(f&&f!==t.floor)await put("tenants",tid,{floor:f})}
 function seedFix(){const rs=seed.registers||[],by={};rs.forEach(r=>{Object.assign(r,locFields(r));(by[r.tenantId]=by[r.tenantId]||[]).push(r)});(seed.tenants||[]).forEach(t=>{const ex=D.tenants[t.id];if(ex&&ex.floorLocked){t.floor=ex.floor;t.floorLocked=true;return}const f=tenantFloor(by[t.id]||[]);if(f)t.floor=f})}
-$("#rc").onclick=async()=>{const by=$("#op").value,lg=t=>{$("#log").textContent+="\n"+t};if(!by){alert("請先選擇操作人");return}
+$("#rc").onclick=async()=>{const by=$("#op").value,lg=t=>{$("#log").textContent+="\n"+t};if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
 const ups=[];Object.values(D.registers).forEach(r=>{const f=locFields(r);if((r.floor||null)!==f.floor||(r.posNo??null)!==f.posNo||!!r.isTemp!==f.isTemp)ups.push(["registers",r.id,f])});
 Object.values(D.tenants).forEach(t=>{if(t.floorLocked)return;const f=tenantFloor(regsOf(t.id));if(f&&f!==t.floor)ups.push(["tenants",t.id,{floor:f}])});
 Object.values(D.edc).forEach(e=>{if(mposOf(e)&&e.kind!=="---")ups.push(["edc",e.id,{kind:"---"}])});
@@ -148,11 +151,11 @@ if(!confirm(`將更新 ${ups.length} 筆（機器的樓層／位置、專櫃樓�
 try{for(let i=0;i<ups.length;i+=400){const b=db.batch();ups.slice(i,i+400).forEach(([c,id,d])=>b.set(db.collection(C[c]).doc(id),{...d,updatedAt:ts(),updatedBy:"重算："+by},{merge:true}));await b.commit()}
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"recalc",act:"recalc",before:null,after:{count:ups.length,sample:ups.slice(0,30).map(([c,id,d])=>({c,id,...d}))}});
 ups.forEach(([c,id,d])=>D[c][id]={...D[c][id],...d});fillFl();render();lg(`完成：更新 ${ups.length} 筆`)}catch(e){lg("失敗："+e.message)}};
-const CK=["no","name","regs","ip","cat","floor","loc","phone","contract","status","pos","edc","note"],CN={no:"櫃號",name:"櫃名",regs:"POS機號",ip:"IP",cat:"類型",floor:"樓層",loc:"位置",phone:"分機",contract:"合約到期",status:"狀態",pos:"POS (+數字為mPOS)",edc:"EDC(實體刷卡機)",note:"備註"};
-const CW0=[80,170,90,80,60,80,70,102,94,84,150,130,250];
+const CK=["no","name","regs","ip","cat","floor","loc","phone","contract","status","pos","edc","note"],CN={no:"櫃號",name:"櫃名",regs:"POS機號",ip:"IP",cat:"類型",floor:"樓層",loc:"位置",phone:"分機",contract:"合約到期",status:"狀態",pos:'POS<br><span class="hs">(+mPOS)</span>',edc:'EDC<br><span class="hs">(實體刷卡機)</span>',note:"備註"};
+const CW0=[80,170,90,80,60,80,70,102,94,84,70,90,250];
 let ORD=(()=>{try{const a=JSON.parse(localStorage.tp_colo);if(Array.isArray(a)){if(!a.includes("regs")&&a.includes("name"))a.splice(a.indexOf("name")+1,0,"regs");if(!a.includes("ip")&&a.includes("regs"))a.splice(a.indexOf("regs")+1,0,"ip");if(a.length===CK.length&&CK.every(k=>a.includes(k)))return a}}catch(e){}return CK.slice()})();
 function cwGet(){let a=null;try{a=JSON.parse(localStorage.tp_colw);if(Array.isArray(a)){if(a.length===10)a.push(CW0[CW0.length-1]);if(a.length===11)a.splice(2,0,CW0[2]);if(a.length===12)a.splice(3,0,CW0[3]);if(a.length!==CW0.length)a=null}else a=null}catch(e){a=null}
-if(!a)a=CW0.slice();if(localStorage.tp_colv!=="3"){["phone","contract","status","pos","edc","note"].forEach(k=>{a[CK.indexOf(k)]=CW0[CK.indexOf(k)]});localStorage.tp_colw=JSON.stringify(a);localStorage.tp_colv="3"}return a}
+if(!a)a=CW0.slice();if(localStorage.tp_colv!=="4"){["pos","edc"].forEach(k=>{a[CK.indexOf(k)]=CW0[CK.indexOf(k)]});localStorage.tp_colw=JSON.stringify(a);localStorage.tp_colv="4"}return a}
 function cwApply(a){$("#cg").innerHTML=ORD.map(k=>k==="note"?"<col>":`<col style="width:${a[CK.indexOf(k)]}px">`).join("");$("#tt").style.cssText=`width:100%;min-width:${a.reduce((x,y)=>x+y,0)}px`}
 function headInit(){const a=cwGet();$("#hr").innerHTML=ORD.map(k=>`<th data-k="${k}" draggable="true" title="拖曳可調整欄位順序">${CN[k]}</th>`).join("");cwApply(a);
 $("#hr").querySelectorAll("th").forEach(th=>{const k=th.dataset.k,i=CK.indexOf(k),h=document.createElement("div");h.className="rz";th.appendChild(h);
@@ -171,7 +174,7 @@ function renderTower(){const n={};Object.values(D.tenants).forEach(t=>{if(isOld(
 $("#tfl").innerHTML=FL.map(([k,l,y])=>`<button class="fb ${n[k]?"has":""} ${FG===k?"on":""}" style="top:${y}%" data-k="${k}" title="${n[k]||0} 個專櫃"><i></i>${l}${n[k]?` <b>${n[k]}</b>`:""}</button>`).join("")}
 $("#tfl").onclick=e=>{const b=e.target.closest(".fb");if(!b)return;FG=FG===b.dataset.k?null:b.dataset.k;showTab("tenants");render()};
 $("#cfg").onclick=()=>{FG=null;render()};
-$("#out").onclick=()=>auth.signOut();
+$("#out").onclick=()=>{sessionStorage.removeItem("op");auth.signOut()};
 function render(){const q=$("#q").value.trim().toLowerCase(),fl=$("#fl").value,st=$("#st").value,cf=$("#cf").value,rc={},ec={},lc={},nm={},etid={},pn={},pm={},rl={},mc={},rm={};
 Object.values(D.registers).forEach(r=>{rm[r.registerNo]=r.model;if(r.model==='mPOS')mc[r.tenantId]=(mc[r.tenantId]||0)+1;else rc[r.tenantId]=(rc[r.tenantId]||0)+1;(rl[r.tenantId]=rl[r.tenantId]||[]).push({n:r.registerNo,ip:r.ip||'',m:r.model==='mPOS'});if(r.model==='虛擬'||r.status==='虛擬（系統）')return;const l=posLoc(r.registerNo);if(l)(lc[r.tenantId]=lc[r.tenantId]||[]).push(l);const i=posInfo(r.registerNo);if(i&&i.floor===(D.tenants[r.tenantId]||{}).floor){const o=r.model==='mPOS'?pm:pn,k=i.temp?9998:i.pos;o[r.tenantId]=Math.min(o[r.tenantId]??99999,k)}});Object.values(D.edc).forEach(e=>{if(e.status!=="停用"&&e.kind!=="---"&&rm[e.registerNo]!=="mPOS")ec[e.tenantId]=(ec[e.tenantId]||0)+1});
 Object.values(D.edc).forEach(e=>etid[e.tid]=e);
@@ -195,11 +198,11 @@ $("#sr").innerHTML=o.slice(0,100).map(x=>`<div class="res" data-id="${esc(x[2])}
 $("#sr").onclick=e=>{const r=e.target.closest(".res");if(r&&D.tenants[r.dataset.id])openT(r.dataset.id)};
 // ---------- write helpers
 const ts=()=>firebase.firestore.FieldValue.serverTimestamp(),clean=o=>JSON.parse(JSON.stringify(o||null));
-async function put(col,id,data){const by=$("#op").value;if(!by){alert("請先在右上角選擇操作人");return false}
+async function put(col,id,data){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return false}
 const before=D[col][id]?clean(D[col][id]):null,doc={...data,updatedAt:ts(),updatedBy:by};if(!before)doc.createdAt=ts();
 try{await db.collection(C[col]).doc(id).set(doc,{merge:true});await db.collection(C.log).add({at:ts(),by,col,id,act:before?"update":"create",before,after:data})}catch(e){alert("儲存失敗："+e.message);return false}
 const now=new Date();D[col][id]={...(D[col][id]||{}),...data,id,updatedAt:now,updatedBy:by,...(before?{}:{createdAt:now})};return true}
-async function del(col,id){const by=$("#op").value;if(!by){alert("請先選擇操作人");return false}if(!confirm("確定刪除？"))return false;
+async function del(col,id){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return false}if(!confirm("確定刪除？"))return false;
 try{await db.collection(C[col]).doc(id).delete();await db.collection(C.log).add({at:ts(),by,col,id,act:"delete",before:clean(D[col][id]),after:null})}catch(e){alert("刪除失敗："+e.message);return false}
 delete D[col][id];return true}
 function warn(col,d,id){const w=[];
@@ -211,7 +214,7 @@ if(col==="tenants"){if(d.tenantNo&&!/^[A-Z]\d{4}$/.test(d.tenantNo))w.push("櫃�
 return w}
 const val=tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.type==="checkbox"?i.checked:(i.value.trim()||null));return o};
 // ---------- tenant detail
-async function deleteTenant(T){const t=D.tenants[T],by=$("#op").value;if(!t)return;if(!by){alert("請先在右上角選擇操作人");return}
+async function deleteTenant(T){const t=D.tenants[T],by=$("#op").value;if(!t)return;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
 const nr=regsOf(T).length,ne=edcOf(T).length;if(nr||ne){alert(`此專櫃底下還有 ${nr} 台 POS、${ne} 台 EDC，無法刪除。\n請先用「併入專櫃」併入其他專櫃，或把設備改掛到別的專櫃後再刪除。`);return}
 const ns=notesOf("tenant",T);if(!confirm(`確定刪除專櫃「${t.name}」？${ns.length?`\n其 ${ns.length} 則備註也會一併刪除。`:""}\n此動作無法還原（變更紀錄會保留）。`))return;
 try{const b=db.batch();ns.forEach(n=>b.delete(db.collection(C.notes).doc(n.id)));b.delete(db.collection(C.tenants).doc(T));await b.commit();
@@ -290,7 +293,7 @@ $("#am").onclick=async e=>{const b=e.target,T=$("#ad").dataset.t;
 if(b.name==="ak"){openAdd(T,b.value);return}
 if(b.id==="ax"||b===$("#am")){$("#am").style.display="none";return}
 if(b.id==="as"||b.id==="ac"){const c=$("#ad").dataset.k;if(await busy(b,()=>saveRow(c,"",val($("#af")),T))){toast(c==="registers"?"已新增 POS":"已新增 EDC");if(b.id==="as"){$("#am").style.display="none";openT(T)}else{openT(T);openAdd(T,c)}}return}
-if(b.id==="mgo"){const tg=$("#mt").value,s=D.tenants[T],g=D.tenants[tg],by=$("#op").value;if(!g){alert("請選擇要併入的專櫃");return}if(!by){alert("請先在右上角選擇操作人");return}
+if(b.id==="mgo"){const tg=$("#mt").value,s=D.tenants[T],g=D.tenants[tg],by=$("#op").value;if(!g){alert("請選擇要併入的專櫃");return}if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
 if(!confirm(`確定將「${s.name}」併入 ${g.tenantNo} ${g.name}？\n原專櫃「${s.name}」會被刪除。`))return;
 const rs=regsOf(T),es=edcOf(T),ns=notesOf("tenant",T),u=()=>({updatedAt:ts(),updatedBy:"併入專櫃："+by}),nn=r=>[r.note,"原專櫃名稱："+s.name].filter(Boolean).join("；");
 try{const bt=db.batch();rs.forEach(r=>bt.set(db.collection(C.registers).doc(r.id),{tenantId:tg,note:nn(r),...u()},{merge:true}));es.forEach(x=>bt.set(db.collection(C.edc).doc(x.id),{tenantId:tg,...u()},{merge:true}));ns.forEach(x=>bt.set(db.collection(C.notes).doc(x.id),{targetId:tg,...u()},{merge:true}));
@@ -306,7 +309,7 @@ if(D.tenants[id]){alert("此櫃號已存在");return}if(await put("tenants",id,{
 let patch=null;
 $("#pf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{patch=JSON.parse(await f.text())}catch(x){$("#log").textContent="不是有效的 JSON";return}
 $("#log").textContent=`歸屬調整：改掛 ${(patch.moves||[]).length} 台、刪除 ${(patch.deletes||[]).length} 筆\n`+(patch.moves||[]).map(m=>`${m.id} → ${m.tenantId} ${(D.tenants[m.tenantId]||{}).name||"（找不到專櫃）"}`).join("\n")+"\n刪除機器："+(patch.deletes||[]).join("、")+"\n刪除 EDC："+(patch.deleteEdc||[]).join("、")+"\n（被改掛機器的 EDC 會一併移到新專櫃）";$("#pg").disabled=false};
-$("#pg").onclick=async()=>{const by=$("#op").value;if(!by){alert("請先選擇操作人");return}if(!patch||!confirm("確定套用？"))return;
+$("#pg").onclick=async()=>{const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}if(!patch||!confirm("確定套用？"))return;
 const mv=(patch.moves||[]).filter(m=>D.registers[m.id]&&D.tenants[m.tenantId]),dl=(patch.deletes||[]).filter(id=>D.registers[id]),tgt={};mv.forEach(m=>tgt[m.id]=m.tenantId);const ed=Object.values(D.edc).filter(e=>tgt[e.registerNo]),de=(patch.deleteEdc||[]).filter(id=>D.edc[id]);
 try{const b=db.batch();mv.forEach(m=>b.set(db.collection(C.registers).doc(m.id),{tenantId:m.tenantId,note:m.note||"",status:"使用中",updatedAt:ts(),updatedBy:"歸屬調整："+by},{merge:true}));dl.forEach(id=>b.delete(db.collection(C.registers).doc(id)));ed.forEach(e=>b.set(db.collection(C.edc).doc(e.id),{tenantId:tgt[e.registerNo],updatedAt:ts(),updatedBy:"歸屬調整："+by},{merge:true}));de.forEach(id=>b.delete(db.collection(C.edc).doc(id)));await b.commit();
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"mpos-assign",act:"assign",before:null,after:{moved:mv.map(m=>m.id),deleted:dl,edcMoved:ed.length,edcDeleted:de}});
@@ -316,13 +319,20 @@ render();fillFl();$("#log").textContent+=`\n完成：改掛 ${mv.length} 台（�
 // ---------- import
 $("#fi").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{seed=JSON.parse(await f.text())}catch(x){$("#log").textContent="不是有效的 JSON";return}
 $("#log").textContent=Object.keys(seed).map(k=>`${k}：${seed[k].length} 筆`).join("\n");$("#go").disabled=false};
-$("#go").onclick=async()=>{const by=$("#op").value;if(!by){alert("請先選擇操作人");return}if(!confirm("確定匯入？相同 ID 的資料會被覆蓋。"))return;$("#go").disabled=true;seedFix();
+$("#go").onclick=async()=>{const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}if(!confirm("確定匯入？相同 ID 的資料會被覆蓋。"))return;$("#go").disabled=true;seedFix();
 const map={tenants:"tenants",registers:"registers",edc:"edc",events:"events",notes:"notes"},lg=t=>{$("#log").textContent+="\n"+t};
 try{for(const k of Object.keys(map)){const a=seed[k]||[];for(let i=0;i<a.length;i+=400){const b=db.batch();a.slice(i,i+400).forEach(x=>{const{id,...d}=x;b.set(db.collection(C[k]).doc(id),{...d,createdAt:ts(),updatedAt:ts(),updatedBy:"匯入："+by})});await b.commit();lg(`${k}：${Math.min(i+400,a.length)}/${a.length}`)}}
 lg("完成，重新載入資料…");await boot();lg("已載入")}catch(e){lg("失敗："+e.message)}$("#go").disabled=false};
 
 
 
+// ---------- 操作人登入（每個瀏覽器工作階段一次）
+let OPCB=null;
+function askOperator(cb){$("#ops").innerHTML=opts([""].concat(OPS),"");$("#opn").value="";$("#opm").style.display="block";OPCB=cb}
+$("#opg").onclick=async()=>{const nm=$("#opn").value.trim()||$("#ops").value;if(!nm){alert("請選擇或輸入操作人姓名");return}
+if(!OPS.includes(nm)){try{await db.collection(C.meta).doc("operators").set({list:[...OPS,nm]});OPS.push(nm)}catch(e){alert("新增操作人失敗："+e.message);return}}
+sessionStorage.op=nm;fillOps();$("#opm").style.display="none";if(OPCB){const f=OPCB;OPCB=null;f()}};
+$("#opn").onkeydown=e=>{if(e.key==="Enter")$("#opg").click()};
 // ---------- 舊櫃位（合約已到期且已撤櫃）
 let CASC=null;
 async function cascadeOld(ids){const S=new Set((ids||Object.keys(D.tenants)).filter(id=>{const t=D.tenants[id];return t&&t.status==="已撤櫃"&&(!t.eventOnly||isOld(t))})),inScope=r=>ids?S.has(r.tenantId):true;
@@ -485,7 +495,7 @@ $("#omr").onclick=async e=>{const b=e.target;if(b.id==="omrep"&&LASTREP){LASTREP
 if(b.id==="omcsv"){const R=[["類型","檔案列","POS機號","EDC代碼","說明"]];pl.missing.forEach(x=>R.push(["查無POS略過",x.row,x.pos,x.tid,x.tn]));pl.warns.forEach(w=>R.push(["警告","","","",w]));
 pl.clear.forEach(x=>R.push(["將清除（全館換機）","",x.registerNo,x.tid,x.id]));pl.items.forEach(i=>R.push([i.ex?(i.rebind?"更新（改綁）":"更新"):"新增",i.x.row,i.x.pos,i.x.tid,""]));
 const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+R.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n")],{type:"text/csv"}));a.download="OMS匯入報告_"+acq+".csv";a.click();return}
-if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("請先在右上角選擇操作人");return}
+if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
 if(swap&&!confirm(`全館換機：將刪除 ${pl.clear.length} 筆有線 ${acq} EDC，無法還原。\n確定繼續？`))return;
 const add=pl.items.filter(i=>!i.ex).length;if(!confirm(`確定匯入 ${acq} EDC？\n新增 ${add} 筆、更新 ${pl.items.length-add} 筆。`))return;
 await busy(b,()=>omRun(pl,acq,swap,by))}};
@@ -562,7 +572,7 @@ async function omClickPos(e){const b=e.target;if(!OM||!OM.pl)return;if(b.id==="o
 if(b.id==="omcsv"){const R=[["類型","檔案列","POS機號","專櫃","說明"]];pl.newT.forEach(v=>R.push(["新增專櫃","","",v.id,v.data.name]));
 pl.regItems.forEach(i=>R.push([i.ex?(i.moved?"更新（改掛專櫃）":"更新"):"新增 POS",i.x.row,i.x.pos,i.x.tn,i.x.tname]));pl.ipChg.forEach(w=>R.push(["IP 變更","","","",w]));pl.diffs.forEach(w=>R.push(["差異未覆蓋","","","",w]));pl.warns.forEach(w=>R.push(["警告","","","",w]));
 const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+R.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n")],{type:"text/csv"}));a.download="OMS匯入報告_POS.csv";a.click();return}
-if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("請先在右上角選擇操作人");return}const nw=pl.regItems.filter(i=>!i.ex).length;
+if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}const nw=pl.regItems.filter(i=>!i.ex).length;
 if(!confirm(`確定匯入 POS 資料？\n新增 POS ${nw} 台、更新 ${pl.regItems.length-nw} 台、新增專櫃 ${pl.newT.size} 個。`))return;
 await busy(b,()=>omRunPos(pl,by))}}
 </script></body></html>

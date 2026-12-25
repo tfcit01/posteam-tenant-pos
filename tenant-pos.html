@@ -19,7 +19,7 @@ h3{margin:16px 0 6px;font-size:15px}td input,td select{width:100%}.res{backgroun
 #msg{color:#475569;margin-left:8px}pre{background:#fff;padding:8px;max-height:240px;overflow:auto}
 #tw{overflow-x:auto}#tt{table-layout:fixed;width:auto}#tt td,#tt th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rz{position:absolute;right:0;top:0;bottom:0;width:6px;cursor:col-resize;touch-action:none}.rz:hover,.rz.on{background:#1f3864}
 #tt td.nt{white-space:normal;overflow:visible;text-overflow:clip}#tt td.nt div{margin:2px 0}
-#hr th{cursor:grab}#hr th.ov{box-shadow:inset 3px 0 0 #1f3864}#tt td.new{background:#fde2ec}
+#hr th{cursor:pointer}#hr th.ov{box-shadow:inset 3px 0 0 #1f3864}#tt td.new{background:#fde2ec}
 #dg{display:grid;grid-template-columns:250px minmax(560px,1fr) minmax(645px,1fr);gap:16px;align-items:start}
 @media(max-width:1559px){#dg{grid-template-columns:1fr}}
 #tf{background:#fff;border:1px solid #d1d5db;border-radius:6px;padding:10px}
@@ -78,7 +78,7 @@ tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;paddin
 <nav><button data-v="tenants" class="on">專櫃</button><button data-v="plan">進撤櫃計畫</button><button data-v="old">舊櫃位查詢</button><button data-v="search">查詢</button><button data-v="import">匯入</button></nav>
 <span class="sp"></span>操作人 <select id="op"></select><button class="s" id="addop">＋</button><span id="msg"></span><button class="s" id="out">登出</button></header>
 <main>
-<section id="v-tenants"><div class="bar"><input id="q" placeholder="櫃號／櫃名／分機"><select id="fl"></select>
+<section id="v-tenants"><div class="bar"><input id="q" style="width:290px" placeholder="櫃號／櫃名／分機／機號／IP／TID"><select id="fl"></select>
 <select id="st"><option value="">全部狀態</option><option>營業中</option><option>籌備中（新開幕）</option><option>已撤櫃</option><option>虛擬</option></select>
 <select id="cf"><option value="">全部合約</option><option>已到期</option><option>90日內</option><option>有效</option><option>無資料</option></select>
 <button class="p" id="nt">＋新增專櫃</button><b id="cnt"></b><button class="s" id="cfg" hidden></button></div>
@@ -157,12 +157,14 @@ let ORD=(()=>{try{const a=JSON.parse(localStorage.tp_colo);if(Array.isArray(a)){
 function cwGet(){let a=null;try{a=JSON.parse(localStorage.tp_colw);if(Array.isArray(a)){if(a.length===10)a.push(CW0[CW0.length-1]);if(a.length===11)a.splice(2,0,CW0[2]);if(a.length===12)a.splice(3,0,CW0[3]);if(a.length!==CW0.length)a=null}else a=null}catch(e){a=null}
 if(!a)a=CW0.slice();if(localStorage.tp_colv!=="4"){["pos","edc"].forEach(k=>{a[CK.indexOf(k)]=CW0[CK.indexOf(k)]});localStorage.tp_colw=JSON.stringify(a);localStorage.tp_colv="4"}return a}
 function cwApply(a){$("#cg").innerHTML=ORD.map(k=>k==="note"?"<col>":`<col style="width:${a[CK.indexOf(k)]}px">`).join("");$("#tt").style.cssText=`width:100%;min-width:${a.reduce((x,y)=>x+y,0)}px`}
-function headInit(){const a=cwGet();$("#hr").innerHTML=ORD.map(k=>`<th data-k="${k}" draggable="true" title="拖曳可調整欄位順序">${CN[k]}</th>`).join("");cwApply(a);
+let TSORT=null;
+function headInit(){const a=cwGet();$("#hr").innerHTML=ORD.map(k=>`<th data-k="${k}" draggable="true" title="點擊排序，拖曳可調整欄位順序">${CN[k]}${TSORT&&TSORT.k===k?(TSORT.dir>0?" ▲":" ▼"):""}</th>`).join("");cwApply(a);
 $("#hr").querySelectorAll("th").forEach(th=>{const k=th.dataset.k,i=CK.indexOf(k),h=document.createElement("div");h.className="rz";th.appendChild(h);
 h.onpointerdown=e=>{e.preventDefault();e.stopPropagation();th.draggable=false;h.setPointerCapture(e.pointerId);const x0=e.clientX,w0=a[i];h.classList.add("on");
 h.onpointermove=m=>{a[i]=Math.max(40,Math.round(w0+m.clientX-x0));cwApply(a)};
 h.onpointerup=()=>{h.onpointermove=h.onpointerup=null;h.classList.remove("on");th.draggable=true;localStorage.tp_colw=JSON.stringify(a)}};
 h.ondblclick=()=>{a[i]=CW0[i];cwApply(a);localStorage.tp_colw=JSON.stringify(a)};
+th.onclick=e=>{if(e.target.classList.contains("rz"))return;TSORT=!TSORT||TSORT.k!==k?{k,dir:1}:(TSORT.dir===1?{k,dir:-1}:null);headInit();render()};
 th.ondragstart=e=>{e.dataTransfer.setData("text/plain",k);e.dataTransfer.effectAllowed="move"};
 th.ondragover=e=>{e.preventDefault();th.classList.add("ov")};th.ondragleave=()=>th.classList.remove("ov");
 th.ondrop=e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain");if(!from||from===k)return;const fi=ORD.indexOf(from),ti=ORD.indexOf(k);ORD.splice(fi,1);ORD.splice(ti,0,from);localStorage.tp_colo=JSON.stringify(ORD);headInit();render()}})}
@@ -182,8 +184,11 @@ const addn=(t,x)=>{if(t)(nm[t]=nm[t]||[]).push(x)};
 Object.values(D.notes).forEach(n=>{let t=null,p="";if(n.scope==="tenant")t=n.targetId;else if(n.scope==="register"){const r=D.registers[n.targetId];t=r&&r.tenantId;p=n.targetId+"："}else if(n.scope==="edc"){const e=etid[n.targetId];t=e&&e.tenantId;p="TID "+n.targetId+"："}
 addn(t,`<div>• <span class="t">${esc(n.category)}</span> ${esc(p+n.content)}</div>`)});
 Object.values(D.registers).forEach(r=>r.note&&addn(r.tenantId,`<div>• ${esc(r.registerNo)}：${esc(r.note)}</div>`));
-const rows=Object.values(D.tenants).filter(t=>(!q||`${t.tenantNo} ${t.name} ${t.phone} ${(rl[t.id]||[]).map(x=>x.n+' '+x.ip).join(' ')}`.toLowerCase().includes(q))&&(!fl||t.floor===fl)&&(!st||t.status===st)&&(!cf||cs(t)[0]===cf)&&(!FG||fgroup(t.floor)===FG)&&!isOld(t))
+const tk={};Object.values(D.edc).forEach(e=>(tk[e.tenantId]=tk[e.tenantId]||[]).push(e.tid,e["紅利_TID"],e["分期_TID"],e["銀聯_TID"],e["AE_TID"],e.ip));
+const rows=Object.values(D.tenants).filter(t=>(!q||`${t.tenantNo} ${t.name} ${t.phone} ${(rl[t.id]||[]).map(x=>x.n+' '+x.ip).join(' ')} ${(tk[t.id]||[]).filter(Boolean).join(' ')}`.toLowerCase().includes(q))&&(!fl||t.floor===fl)&&(!st||t.status===st)&&(!cf||cs(t)[0]===cf)&&(!FG||fgroup(t.floor)===FG)&&!isOld(t))
 .sort((a,b)=>{const pk=t=>pn[t.id]??pm[t.id]??99999;return fo(a.floor)-fo(b.floor)||pk(a)-pk(b)||String(a.tenantNo||a.id).localeCompare(String(b.tenantNo||b.id))});
+if(TSORT){const K=TSORT.k,dir=TSORT.dir,v=t=>{switch(K){case"no":return t.tenantNo||"";case"name":return t.name||"";case"regs":return(rl[t.id]||[]).map(x=>x.n).sort()[0]||"";case"ip":{const f=(rl[t.id]||[]).slice().sort((a,b)=>String(a.n).localeCompare(String(b.n)))[0];return f&&f.ip||""}case"cat":return t.category||"";case"floor":return t.floor?fo(t.floor):"";case"loc":return pn[t.id]??pm[t.id]??"";case"phone":return t.phone||"";case"contract":return t.contractEnd||"";case"status":return t.status||"";case"pos":return t.status==="虛擬"?0:(rc[t.id]||0)*1000+(mc[t.id]||0);case"edc":return ec[t.id]||0;case"note":return(nm[t.id]||[]).length;default:return""}};
+rows.sort((a,b)=>{const x=v(a),y=v(b),ex=x===""||x==null,ey=y===""||y==null;if(ex!==ey)return ex?1:-1;if(ex)return 0;return(typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),"zh-Hant",{numeric:true}))*dir})}
 $("#tb").innerHTML=rows.map(t=>{const[c,k]=cs(t),L=[...new Set(lc[t.id]||[])].join('、'),NH=(nm[t.id]||[]).join(''),RL=(rl[t.id]||[]).sort((p,q)=>String(p.n).localeCompare(String(q.n))),RG=RL.map(x=>`<div>${esc(x.n)}${x.m?'<span class="mi" title="mPOS">📱</span>':''}</div>`).join(''),IG=RL.map(x=>`<div>${x.ip?esc(x.ip):'&nbsp;'}</div>`).join('');
 const X={no:`<td>${esc(t.tenantNo)}</td>`,name:`<td title="${esc(t.name)}">${esc(t.name)}${t.eventOnly?' <span class="t">活動型</span>':""}</td>`,regs:`<td class="nt rg">${RG}</td>`,ip:`<td class="nt rg">${IG}</td>`,cat:`<td>${esc(t.category)}</td>`,floor:`<td>${esc(t.floor)}${t.floorLocked?" 🔒":""}</td>`,loc:`<td title="${esc(L)}">${esc(L)}</td>`,phone:`<td title="${esc(t.phone)}">${esc(t.phone)}</td>`,contract:`<td class="${k}">${esc(t.contractEnd||"")}${k?`<div style="font-size:12px">(${c})</div>`:""}</td>`,status:`<td title="${esc(t.status)}"${t.status==="籌備中（新開幕）"?' class="new"':""}>${esc(t.status).replace("（","<br>（")}</td>`,pos:`<td>${t.status==="虛擬"?"0":(rc[t.id]||0)+(mc[t.id]?"+"+mc[t.id]:"")}</td>`,edc:`<td>${ec[t.id]||0}</td>`,note:`<td class="nt">${NH}</td>`};
 return`<tr data-id="${esc(t.id)}">${ORD.map(x=>X[x]).join("")}</tr>`}).join("");

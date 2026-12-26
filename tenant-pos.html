@@ -214,7 +214,7 @@ function warn(col,d,id){const w=[];
 if(col==="registers"){if(d.ip&&!/^\d{1,3}\.\d{1,3}$/.test(d.ip))w.push("IP 格式應為 數字.數字");
 if(d.ip&&Object.values(D.registers).some(r=>r.id!==id&&r.status!=="停用"&&r.ip===d.ip))w.push("IP "+d.ip+" 已被其他機器使用");
 const p=PFX[(D.tenants[d.tenantId]||{}).floor];if(p&&d.model!=="mPOS"&&d.ip&&d.ip.split(".")[0]!==p)w.push(`IP 前綴與樓層規則不符（應為 ${p}.x）`)}
-if(col==="edc"){if(!/^\d{8}$/.test(d.tid))w.push("TID 應為 8 碼數字");if(Object.values(D.edc).some(e=>e.id!==id&&e.tid===d.tid&&e.acquirer===d.acquirer))w.push("同收單行已有相同 TID")}
+if(col==="edc"){if(!/^\d{8}$/.test(d.tid))w.push("TID 應為 8 碼數字");if(Object.values(D.edc).some(e=>e.id!==id&&e.status!=="停用"&&e.tid===d.tid&&e.acquirer===d.acquirer))w.push("同收單行已有使用中的相同 TID")}
 if(col==="tenants"){if(d.tenantNo&&!/^[A-Z]\d{4}$/.test(d.tenantNo))w.push("櫃號格式應為 1 英文字母＋4 位數字");if(d.tenantNo&&Object.values(D.tenants).some(t=>t.id!==id&&t.tenantNo===d.tenantNo))w.push("櫃號已存在")}
 return w}
 const val=tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.type==="checkbox"?i.checked:(i.value.trim()||null));return o};

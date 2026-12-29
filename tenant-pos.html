@@ -12,7 +12,7 @@ button.p{background:#1f3864;color:#fff;border:0;border-radius:4px;padding:5px 12
 table{border-collapse:collapse;width:100%;background:#fff}th{background:#e5e7eb;text-align:left;position:sticky;top:0}td,th{border:1px solid #d1d5db;padding:4px 6px;vertical-align:top}
 #tb tr{cursor:pointer}#tb tr:hover{background:#eff6ff}.bad{color:#b91c1c;font-weight:bold}.warn{color:#b45309;font-weight:bold}
 .b{background:#fee2e2;color:#991b1b;border-radius:3px;padding:0 4px;font-size:12px;margin-left:4px}.t{background:#dbeafe;color:#1e40af;border-radius:3px;padding:0 4px;font-size:12px}
-#login{position:fixed;inset:0;background:#1f3864;display:flex;align-items:center;justify-content:center;z-index:9}#login div{background:#fff;padding:24px;border-radius:8px;display:grid;gap:8px;width:280px}
+#login{position:fixed;inset:0;background:#1f3864;display:flex;align-items:center;justify-content:center;z-index:9}#login>div{background:#fff;padding:24px;border-radius:8px;display:grid;gap:8px;width:280px}#who{font-size:18px;font-weight:700;overflow-wrap:anywhere}.lk{display:flex;justify-content:space-between;margin:0}.lk button{background:none;border:0;padding:0;color:#2f62c9;cursor:pointer;font-size:13px}#notme{margin-left:auto}#err.ok{color:#166534}
 #mod{position:fixed;inset:0;background:#0007;display:none;overflow:auto;z-index:5}#mod>div{background:#f9fafb;margin:24px auto;width:98vw;max-width:1850px;border-radius:8px;padding:16px}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.g label{display:grid;gap:2px;font-size:12px;color:#475569}
 h3{margin:16px 0 6px;font-size:15px}td input,td select{width:100%}.res{background:#fff;border:1px solid #d1d5db;margin:4px 0;padding:6px 10px;cursor:pointer}.res:hover{background:#eff6ff}
@@ -71,12 +71,12 @@ tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;paddin
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head><body>
-<div id="login"><div><b>租戶 POS 資料維護</b><input id="pw" type="password" placeholder="共用密碼"><button class="p" id="lb">登入</button><span id="err" class="bad"></span></div></div>
+<div id="login"><div><b>租戶 POS 資料維護</b><input id="em" type="email" autocomplete="username" placeholder="Email"><div id="who" hidden></div><input id="pw" type="password" autocomplete="current-password" placeholder="密碼"><button class="p" id="lb">登入</button><span id="err" class="bad"></span><p class="lk"><button id="fg">忘記密碼</button><button id="notme" hidden>不是我</button></p></div></div>
 <div id="app"><aside id="tower"><div class="tm"><img src="tower.png" alt="" aria-hidden="true"><div id="tfl"></div></div></aside>
 <div id="rp">
 <header><h1>租戶 POS 資料維護</h1>
 <nav><button data-v="tenants" class="on">專櫃</button><button data-v="plan">進撤櫃計畫</button><button data-v="old">舊櫃位查詢</button><button data-v="search">查詢</button><button data-v="import">匯入</button></nav>
-<span class="sp"></span>操作人 <select id="op"></select><button class="s" id="addop">＋</button><span id="msg"></span><button class="s" id="out">登出</button></header>
+<span class="sp"></span>操作人 <output id="op" style="font-weight:700"></output><span id="msg"></span><button class="s" id="out">登出</button></header>
 <main>
 <section id="v-tenants"><div class="bar"><input id="q" style="width:290px" placeholder="櫃號／櫃名／分機／機號／IP／TID"><select id="fl"></select>
 <select id="st"><option value="">全部狀態</option><option>營業中</option><option>籌備中（新開幕）</option><option>已撤櫃</option><option>虛擬</option></select>
@@ -98,11 +98,10 @@ tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;paddin
 <div id="mod"><div id="md"></div></div>
 <div id="am"><div id="ad"></div></div>
 <div id="toast"></div>
-<div id="opm"><div id="opd"><b style="font-size:17px">登入操作人</b><span class="pv">請選擇你的姓名（第一次使用可直接輸入新增）。之後所有修改都會記錄在你名下；關閉瀏覽器後需重新登入。</span><select id="ops"></select><input id="opn" placeholder="或輸入新的操作人姓名"><button class="p" id="opg">登入</button></div></div>
+<div id="opm"><div id="opd"><b style="font-size:17px">登入操作人</b><span class="pv">這個帳號第一次登入，請選擇或輸入你的姓名（只需設定一次）。之後所有修改都會記錄在你名下；</span><select id="ops"></select><input id="opn" placeholder="或輸入新的操作人姓名"><button class="p" id="opg">登入</button></div></div>
 <div id="ckm"><div id="ckd"></div></div>
 <script>
 const FB={apiKey:"AIzaSyApAO5NwuoXSJtO3y53taHLPgDxYk32v8E",authDomain:"posteam-tenant.firebaseapp.com",projectId:"posteam-tenant"}; // ← 填入 Firebase 設定
-const SHARED_EMAIL="jiajie.lin@tfc101.com.tw"; // ← 共用帳號（Firebase Auth 的 Email/Password 使用者）
 firebase.initializeApp(FB);const auth=firebase.auth(),db=firebase.firestore();
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const C={plans:"tp_plans",tenants:"tp_tenants",registers:"tp_registers",edc:"tp_edc",notes:"tp_notes",events:"tp_events",log:"tp_log",meta:"tp_meta"};
@@ -112,15 +111,21 @@ RST=["使用中","待安裝","待確認","備機","停用","虛擬（系統）"]
 PFX={B1F:"20","1F":"21","2F":"22","3F":"23","4F":"24"},FLO=["B1F","1F","2F","3F","4F","5F","6F","88F","89F","91F","101F"];
 const fo=f=>{if(!f)return 999;if(f==="B1F")return 0;const m=/^(\d+)F$/.exec(f);return m?+m[1]:500},msg=t=>$("#msg").textContent=t||"";
 const opts=(a,v)=>a.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
-$("#lb").onclick=()=>auth.signInWithEmailAndPassword(SHARED_EMAIL,$("#pw").value).catch(e=>$("#err").textContent="登入失敗："+e.code);
-$("#pw").onkeydown=e=>{if(e.key==="Enter")$("#lb").click()};
-auth.onAuthStateChanged(u=>{$("#login").hidden=!!u;if(u)boot()});
+// ---------- 個人帳號登入（瀏覽器只記 Email 與姓名，不記密碼）
+let ME=(()=>{try{return JSON.parse(localStorage.tp_me)||null}catch(e){return null}})(),USERS={};
+const saveMe=m=>{ME=m;try{m?localStorage.tp_me=JSON.stringify(m):localStorage.removeItem("tp_me")}catch(e){}};
+const say=(t,ok)=>{$("#err").textContent=t||"";$("#err").className=ok?"ok":"bad"};
+const AERR={"auth/invalid-credential":"Email 或密碼錯誤","auth/wrong-password":"密碼錯誤","auth/user-not-found":"查無此帳號","auth/invalid-login-credentials":"Email 或密碼錯誤","auth/invalid-email":"Email 格式不正確","auth/too-many-requests":"嘗試次數過多，請稍後再試","auth/network-request-failed":"網路連線失敗","auth/user-disabled":"此帳號已停用"};
+function loginView(){const k=!!(ME&&ME.email);$("#em").hidden=k;$("#who").hidden=!k;$("#notme").hidden=!k;$("#em").value=k?ME.email:"";$("#who").textContent=k?ME.name||ME.email:"";$("#who").title=k?ME.email:"";$("#pw").value="";say("");if(!$("#login").hidden)$(k?"#pw":"#em").focus()}
+$("#lb").onclick=()=>{const em=$("#em").value.trim().toLowerCase(),pw=$("#pw").value;if(!em||!pw){say("請輸入"+(em?"密碼":"Email 與密碼"));return}say("");auth.signInWithEmailAndPassword(em,pw).catch(e=>say("登入失敗："+(AERR[e.code]||e.code)))};
+$("#pw").onkeydown=$("#em").onkeydown=e=>{if(e.key==="Enter")$("#lb").click()};
+$("#notme").onclick=()=>{saveMe(null);loginView()};
+$("#fg").onclick=()=>{const em=$("#em").value.trim().toLowerCase();if(!em){say("請先輸入 Email");return}auth.sendPasswordResetEmail(em).then(()=>say("若此帳號存在，重設密碼信已寄出",true)).catch(e=>say("寄送失敗："+(AERR[e.code]||e.code)))};
+auth.onAuthStateChanged(u=>{$("#login").hidden=!!u;if(u){const em=u.email.toLowerCase();if(!ME||ME.email!==em)saveMe({email:em,name:""});$("#pw").value="";boot()}else{$("#op").value="";["#mod","#am","#ckm","#opm"].forEach(i=>$(i).style.display="none");loginView()}});
 async function boot(){msg("載入中…");try{for(const k of Object.keys(D)){D[k]={};(await db.collection(C[k]).get()).forEach(d=>D[k][d.id]={...d.data(),id:d.id})}
-const m=await db.collection(C.meta).doc("operators").get();OPS=m.exists?m.data().list:[];}catch(e){msg("載入失敗："+e.message);return}
-fillOps();fillFl();render();msg("");sessionStorage.op?startupCheck():askOperator(startupCheck)}
-function fillOps(){const v=sessionStorage.op||"";$("#op").innerHTML=opts([""].concat(OPS),v)}
-$("#op").onchange=e=>sessionStorage.op=e.target.value;
-$("#addop").onclick=async()=>{const n=prompt("新增操作人姓名"),nm=(n||"").trim();if(!nm||OPS.includes(nm))return;try{await db.collection(C.meta).doc("operators").set({list:[...OPS,nm]});OPS.push(nm);sessionStorage.op=nm;fillOps()}catch(e){alert("新增失敗："+e.message)}};
+const m=await db.collection(C.meta).doc("operators").get();OPS=m.exists?m.data().list:[];const us=await db.collection(C.meta).doc("users").get();USERS=us.exists?us.data():{};}catch(e){msg("載入失敗："+e.message);return}
+fillFl();render();msg("");const nm=USERS[ME.email];if(nm){setOp(nm);startupCheck()}else askOperator(startupCheck)}
+function setOp(n){$("#op").value=n;saveMe({email:ME.email,name:n})}
 function fillFl(){const s=new Set(Object.values(D.tenants).filter(t=>!isOld(t)).map(t=>t.floor).filter(Boolean));$("#fl").innerHTML='<option value="">全部樓層</option>'+opts([...s].sort((a,b)=>fo(a)-fo(b)||a.localeCompare(b)))}
 function showTab(v){document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["tenants","plan","old","search","import"].forEach(x=>$("#v-"+x).hidden=x!==v);if(v==="plan")planRender();if(v==="old")oldRender()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.v));
@@ -142,7 +147,7 @@ function tenantFloor(regs){const ok=regs.filter(r=>!skipV(r)),cnt=a=>{const c={}
 return cnt(ok.filter(r=>r.model!=="mPOS"))||cnt(ok)}
 async function syncFloor(tid){const t=D.tenants[tid];if(!t||t.floorLocked)return;const f=tenantFloor(regsOf(tid));if(f&&f!==t.floor)await put("tenants",tid,{floor:f})}
 function seedFix(){const rs=seed.registers||[],by={};rs.forEach(r=>{Object.assign(r,locFields(r));(by[r.tenantId]=by[r.tenantId]||[]).push(r)});(seed.tenants||[]).forEach(t=>{const ex=D.tenants[t.id];if(ex&&ex.floorLocked){t.floor=ex.floor;t.floorLocked=true;return}const f=tenantFloor(by[t.id]||[]);if(f)t.floor=f})}
-$("#rc").onclick=async()=>{const by=$("#op").value,lg=t=>{$("#log").textContent+="\n"+t};if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
+$("#rc").onclick=async()=>{const by=$("#op").value,lg=t=>{$("#log").textContent+="\n"+t};if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}
 const ups=[];Object.values(D.registers).forEach(r=>{const f=locFields(r);if((r.floor||null)!==f.floor||(r.posNo??null)!==f.posNo||!!r.isTemp!==f.isTemp)ups.push(["registers",r.id,f])});
 Object.values(D.tenants).forEach(t=>{if(t.floorLocked)return;const f=tenantFloor(regsOf(t.id));if(f&&f!==t.floor)ups.push(["tenants",t.id,{floor:f}])});
 Object.values(D.edc).forEach(e=>{if(mposOf(e)&&e.kind!=="---")ups.push(["edc",e.id,{kind:"---"}])});
@@ -176,7 +181,7 @@ function renderTower(){const n={};Object.values(D.tenants).forEach(t=>{if(isOld(
 $("#tfl").innerHTML=FL.map(([k,l,y])=>`<button class="fb ${n[k]?"has":""} ${FG===k?"on":""}" style="top:${y}%" data-k="${k}" title="${n[k]||0} 個專櫃"><i></i>${l}${n[k]?` <b>${n[k]}</b>`:""}</button>`).join("")}
 $("#tfl").onclick=e=>{const b=e.target.closest(".fb");if(!b)return;FG=FG===b.dataset.k?null:b.dataset.k;showTab("tenants");render()};
 $("#cfg").onclick=()=>{FG=null;render()};
-$("#out").onclick=()=>{sessionStorage.removeItem("op");auth.signOut()};
+$("#out").onclick=()=>auth.signOut();
 function render(){const q=$("#q").value.trim().toLowerCase(),fl=$("#fl").value,st=$("#st").value,cf=$("#cf").value,rc={},ec={},lc={},nm={},etid={},pn={},pm={},rl={},mc={},rm={};
 Object.values(D.registers).forEach(r=>{rm[r.registerNo]=r.model;if(r.model==='mPOS')mc[r.tenantId]=(mc[r.tenantId]||0)+1;else rc[r.tenantId]=(rc[r.tenantId]||0)+1;(rl[r.tenantId]=rl[r.tenantId]||[]).push({n:r.registerNo,ip:r.ip||'',m:r.model==='mPOS'});if(r.model==='虛擬'||r.status==='虛擬（系統）')return;const l=posLoc(r.registerNo);if(l)(lc[r.tenantId]=lc[r.tenantId]||[]).push(l);const i=posInfo(r.registerNo);if(i&&i.floor===(D.tenants[r.tenantId]||{}).floor){const o=r.model==='mPOS'?pm:pn,k=i.temp?9998:i.pos;o[r.tenantId]=Math.min(o[r.tenantId]??99999,k)}});Object.values(D.edc).forEach(e=>{if(e.status!=="停用"&&e.kind!=="---"&&rm[e.registerNo]!=="mPOS")ec[e.tenantId]=(ec[e.tenantId]||0)+1});
 Object.values(D.edc).forEach(e=>etid[e.tid]=e);
@@ -203,11 +208,11 @@ $("#sr").innerHTML=o.slice(0,100).map(x=>`<div class="res" data-id="${esc(x[2])}
 $("#sr").onclick=e=>{const r=e.target.closest(".res");if(r&&D.tenants[r.dataset.id])openT(r.dataset.id)};
 // ---------- write helpers
 const ts=()=>firebase.firestore.FieldValue.serverTimestamp(),clean=o=>JSON.parse(JSON.stringify(o||null));
-async function put(col,id,data){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return false}
+async function put(col,id,data){const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return false}
 const before=D[col][id]?clean(D[col][id]):null,doc={...data,updatedAt:ts(),updatedBy:by};if(!before)doc.createdAt=ts();
 try{await db.collection(C[col]).doc(id).set(doc,{merge:true});await db.collection(C.log).add({at:ts(),by,col,id,act:before?"update":"create",before,after:data})}catch(e){alert("儲存失敗："+e.message);return false}
 const now=new Date();D[col][id]={...(D[col][id]||{}),...data,id,updatedAt:now,updatedBy:by,...(before?{}:{createdAt:now})};return true}
-async function del(col,id){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return false}if(!confirm("確定刪除？"))return false;
+async function del(col,id){const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return false}if(!confirm("確定刪除？"))return false;
 try{await db.collection(C[col]).doc(id).delete();await db.collection(C.log).add({at:ts(),by,col,id,act:"delete",before:clean(D[col][id]),after:null})}catch(e){alert("刪除失敗："+e.message);return false}
 delete D[col][id];return true}
 function warn(col,d,id){const w=[];
@@ -219,7 +224,7 @@ if(col==="tenants"){if(d.tenantNo&&!/^[A-Z]\d{4}$/.test(d.tenantNo))w.push("櫃�
 return w}
 const val=tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.type==="checkbox"?i.checked:(i.value.trim()||null));return o};
 // ---------- tenant detail
-async function deleteTenant(T){const t=D.tenants[T],by=$("#op").value;if(!t)return;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
+async function deleteTenant(T){const t=D.tenants[T],by=$("#op").value;if(!t)return;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}
 const nr=regsOf(T).length,ne=edcOf(T).length;if(nr||ne){alert(`此專櫃底下還有 ${nr} 台 POS、${ne} 台 EDC，無法刪除。\n請先用「併入專櫃」併入其他專櫃，或把設備改掛到別的專櫃後再刪除。`);return}
 const ns=notesOf("tenant",T);if(!confirm(`確定刪除專櫃「${t.name}」？${ns.length?`\n其 ${ns.length} 則備註也會一併刪除。`:""}\n此動作無法還原（變更紀錄會保留）。`))return;
 try{const b=db.batch();ns.forEach(n=>b.delete(db.collection(C.notes).doc(n.id)));b.delete(db.collection(C.tenants).doc(T));await b.commit();
@@ -298,7 +303,7 @@ $("#am").onclick=async e=>{const b=e.target,T=$("#ad").dataset.t;
 if(b.name==="ak"){openAdd(T,b.value);return}
 if(b.id==="ax"||b===$("#am")){$("#am").style.display="none";return}
 if(b.id==="as"||b.id==="ac"){const c=$("#ad").dataset.k;if(await busy(b,()=>saveRow(c,"",val($("#af")),T))){toast(c==="registers"?"已新增 POS":"已新增 EDC");if(b.id==="as"){$("#am").style.display="none";openT(T)}else{openT(T);openAdd(T,c)}}return}
-if(b.id==="mgo"){const tg=$("#mt").value,s=D.tenants[T],g=D.tenants[tg],by=$("#op").value;if(!g){alert("請選擇要併入的專櫃");return}if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
+if(b.id==="mgo"){const tg=$("#mt").value,s=D.tenants[T],g=D.tenants[tg],by=$("#op").value;if(!g){alert("請選擇要併入的專櫃");return}if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}
 if(!confirm(`確定將「${s.name}」併入 ${g.tenantNo} ${g.name}？\n原專櫃「${s.name}」會被刪除。`))return;
 const rs=regsOf(T),es=edcOf(T),ns=notesOf("tenant",T),u=()=>({updatedAt:ts(),updatedBy:"併入專櫃："+by}),nn=r=>[r.note,"原專櫃名稱："+s.name].filter(Boolean).join("；");
 try{const bt=db.batch();rs.forEach(r=>bt.set(db.collection(C.registers).doc(r.id),{tenantId:tg,note:nn(r),...u()},{merge:true}));es.forEach(x=>bt.set(db.collection(C.edc).doc(x.id),{tenantId:tg,...u()},{merge:true}));ns.forEach(x=>bt.set(db.collection(C.notes).doc(x.id),{targetId:tg,...u()},{merge:true}));
@@ -314,7 +319,7 @@ if(D.tenants[id]){alert("此櫃號已存在");return}if(await put("tenants",id,{
 let patch=null;
 $("#pf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{patch=JSON.parse(await f.text())}catch(x){$("#log").textContent="不是有效的 JSON";return}
 $("#log").textContent=`歸屬調整：改掛 ${(patch.moves||[]).length} 台、刪除 ${(patch.deletes||[]).length} 筆\n`+(patch.moves||[]).map(m=>`${m.id} → ${m.tenantId} ${(D.tenants[m.tenantId]||{}).name||"（找不到專櫃）"}`).join("\n")+"\n刪除機器："+(patch.deletes||[]).join("、")+"\n刪除 EDC："+(patch.deleteEdc||[]).join("、")+"\n（被改掛機器的 EDC 會一併移到新專櫃）";$("#pg").disabled=false};
-$("#pg").onclick=async()=>{const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}if(!patch||!confirm("確定套用？"))return;
+$("#pg").onclick=async()=>{const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}if(!patch||!confirm("確定套用？"))return;
 const mv=(patch.moves||[]).filter(m=>D.registers[m.id]&&D.tenants[m.tenantId]),dl=(patch.deletes||[]).filter(id=>D.registers[id]),tgt={};mv.forEach(m=>tgt[m.id]=m.tenantId);const ed=Object.values(D.edc).filter(e=>tgt[e.registerNo]),de=(patch.deleteEdc||[]).filter(id=>D.edc[id]);
 try{const b=db.batch();mv.forEach(m=>b.set(db.collection(C.registers).doc(m.id),{tenantId:m.tenantId,note:m.note||"",status:"使用中",updatedAt:ts(),updatedBy:"歸屬調整："+by},{merge:true}));dl.forEach(id=>b.delete(db.collection(C.registers).doc(id)));ed.forEach(e=>b.set(db.collection(C.edc).doc(e.id),{tenantId:tgt[e.registerNo],updatedAt:ts(),updatedBy:"歸屬調整："+by},{merge:true}));de.forEach(id=>b.delete(db.collection(C.edc).doc(id)));await b.commit();
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"mpos-assign",act:"assign",before:null,after:{moved:mv.map(m=>m.id),deleted:dl,edcMoved:ed.length,edcDeleted:de}});
@@ -324,7 +329,7 @@ render();fillFl();$("#log").textContent+=`\n完成：改掛 ${mv.length} 台（�
 // ---------- import
 $("#fi").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{seed=JSON.parse(await f.text())}catch(x){$("#log").textContent="不是有效的 JSON";return}
 $("#log").textContent=Object.keys(seed).map(k=>`${k}：${seed[k].length} 筆`).join("\n");$("#go").disabled=false};
-$("#go").onclick=async()=>{const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}if(!confirm("確定匯入？相同 ID 的資料會被覆蓋。"))return;$("#go").disabled=true;seedFix();
+$("#go").onclick=async()=>{const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}if(!confirm("確定匯入？相同 ID 的資料會被覆蓋。"))return;$("#go").disabled=true;seedFix();
 const map={tenants:"tenants",registers:"registers",edc:"edc",events:"events",notes:"notes"},lg=t=>{$("#log").textContent+="\n"+t};
 try{for(const k of Object.keys(map)){const a=seed[k]||[];for(let i=0;i<a.length;i+=400){const b=db.batch();a.slice(i,i+400).forEach(x=>{const{id,...d}=x;b.set(db.collection(C[k]).doc(id),{...d,createdAt:ts(),updatedAt:ts(),updatedBy:"匯入："+by})});await b.commit();lg(`${k}：${Math.min(i+400,a.length)}/${a.length}`)}}
 lg("完成，重新載入資料…");await boot();lg("已載入")}catch(e){lg("失敗："+e.message)}$("#go").disabled=false};
@@ -335,8 +340,9 @@ lg("完成，重新載入資料…");await boot();lg("已載入")}catch(e){lg("�
 let OPCB=null;
 function askOperator(cb){$("#ops").innerHTML=opts([""].concat(OPS),"");$("#opn").value="";$("#opm").style.display="block";OPCB=cb}
 $("#opg").onclick=async()=>{const nm=$("#opn").value.trim()||$("#ops").value;if(!nm){alert("請選擇或輸入操作人姓名");return}
-if(!OPS.includes(nm)){try{await db.collection(C.meta).doc("operators").set({list:[...OPS,nm]});OPS.push(nm)}catch(e){alert("新增操作人失敗："+e.message);return}}
-sessionStorage.op=nm;fillOps();$("#opm").style.display="none";if(OPCB){const f=OPCB;OPCB=null;f()}};
+if(Object.entries(USERS).some(([k,v])=>v===nm&&k!==ME.email)){alert("「"+nm+"」已綁定其他帳號，請確認");return}
+try{if(!OPS.includes(nm)){await db.collection(C.meta).doc("operators").set({list:[...OPS,nm]});OPS.push(nm)}await db.collection(C.meta).doc("users").set({[ME.email]:nm},{merge:true});USERS[ME.email]=nm}catch(e){alert("設定姓名失敗："+e.message);return}
+setOp(nm);$("#opm").style.display="none";if(OPCB){const f=OPCB;OPCB=null;f()}};
 $("#opn").onkeydown=e=>{if(e.key==="Enter")$("#opg").click()};
 // ---------- 舊櫃位（合約已到期且已撤櫃）
 let CASC=null;
@@ -500,7 +506,7 @@ $("#omr").onclick=async e=>{const b=e.target;if(b.id==="omrep"&&LASTREP){LASTREP
 if(b.id==="omcsv"){const R=[["類型","檔案列","POS機號","EDC代碼","說明"]];pl.missing.forEach(x=>R.push(["查無POS略過",x.row,x.pos,x.tid,x.tn]));pl.warns.forEach(w=>R.push(["警告","","","",w]));
 pl.clear.forEach(x=>R.push(["將清除（全館換機）","",x.registerNo,x.tid,x.id]));pl.items.forEach(i=>R.push([i.ex?(i.rebind?"更新（改綁）":"更新"):"新增",i.x.row,i.x.pos,i.x.tid,""]));
 const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+R.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n")],{type:"text/csv"}));a.download="OMS匯入報告_"+acq+".csv";a.click();return}
-if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}
+if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}
 if(swap&&!confirm(`全館換機：將刪除 ${pl.clear.length} 筆有線 ${acq} EDC，無法還原。\n確定繼續？`))return;
 const add=pl.items.filter(i=>!i.ex).length;if(!confirm(`確定匯入 ${acq} EDC？\n新增 ${add} 筆、更新 ${pl.items.length-add} 筆。`))return;
 await busy(b,()=>omRun(pl,acq,swap,by))}};
@@ -577,7 +583,7 @@ async function omClickPos(e){const b=e.target;if(!OM||!OM.pl)return;if(b.id==="o
 if(b.id==="omcsv"){const R=[["類型","檔案列","POS機號","專櫃","說明"]];pl.newT.forEach(v=>R.push(["新增專櫃","","",v.id,v.data.name]));
 pl.regItems.forEach(i=>R.push([i.ex?(i.moved?"更新（改掛專櫃）":"更新"):"新增 POS",i.x.row,i.x.pos,i.x.tn,i.x.tname]));pl.ipChg.forEach(w=>R.push(["IP 變更","","","",w]));pl.diffs.forEach(w=>R.push(["差異未覆蓋","","","",w]));pl.warns.forEach(w=>R.push(["警告","","","",w]));
 const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+R.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n")],{type:"text/csv"}));a.download="OMS匯入報告_POS.csv";a.click();return}
-if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("請先登入操作人（右上角可選擇或新增）");return}const nw=pl.regItems.filter(i=>!i.ex).length;
+if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}const nw=pl.regItems.filter(i=>!i.ex).length;
 if(!confirm(`確定匯入 POS 資料？\n新增 POS ${nw} 台、更新 ${pl.regItems.length-nw} 台、新增專櫃 ${pl.newT.size} 個。`))return;
 await busy(b,()=>omRunPos(pl,by))}}
 </script></body></html>

@@ -89,11 +89,11 @@ tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;paddin
 <div id="ow"><table style="width:auto;min-width:900px"><thead><tr><th>類型</th><th>櫃號</th><th>櫃名</th><th>樓層</th><th>POS機號</th><th>合約到期</th><th>POS</th><th>EDC</th></tr></thead><tbody id="obody"></tbody></table></div></section>
 <section id="v-plan" hidden><div id="pcont"></div></section>
 <section id="v-search" hidden><div class="bar"><input id="gq" size="40" placeholder="輸入機號、IP、TID、櫃號、櫃名或分機（至少 2 字）" autofocus></div><div id="sr"></div></section>
-<section id="v-import" hidden><p>選擇 <b>tenant-pos-seed.json</b>。相同 ID 會被覆蓋（可重複匯入）；資料原樣寫入，含重複與過期合約，疑義以標記顯示。</p>
+<section id="v-import" hidden><p>選擇 <b>tenant-pos-seed.json</b>（或換機前備份檔）。相同 ID 會被覆蓋（可重複匯入）；資料原樣寫入，含重複與過期合約，疑義以標記顯示。</p>
 <div class="bar"><input type="file" id="fi" accept=".json"><button class="p" id="go" disabled>開始匯入</button></div><pre id="log">尚未選擇檔案</pre><hr><p>已匯入的資料：依機號重新計算「樓層」與「位置號碼」，並把綁定 mPOS 的 EDC 的有線/無線欄設為「---」，寫入資料庫（只更新有變動的資料）。</p><button class="p" id="rc">依機號重算樓層、位置與 mPOS EDC</button><hr><p>機器歸屬調整：選擇 <b>mpos-assign-patch.json</b>，把指定機器改掛到對應專櫃，並刪除異常機號。</p><div class="bar"><input type="file" id="pf" accept=".json"><button class="p" id="pg" disabled>套用歸屬調整</button></div>
 <hr><h3>匯入 OMS 資料</h3>
 <div class="bar"><label>資料類型 <select id="omt"><option value="pos">POS資料</option><option value="中信" selected>中信EDC資料</option><option value="聯信">聯信EDC資料</option></select></label>
-<label><input type="checkbox" id="omc"> 全館換機</label><span class="pv">勾選後，匯入前會先刪除「檔案內 POS 機號」底下同收單行的有線 EDC（無線不動），無法還原。</span></div>
+<label><input type="checkbox" id="omc"> 全館換機</label><span class="pv">勾選後，匯入前會先刪除「檔案內 POS 機號」底下同收單行的有線 EDC（無線不動）。匯入前會自動下載備份檔。</span></div>
 <div class="bar"><input type="file" id="omf" accept=".xls,.xlsx,.csv"></div><div id="omr"></div></section>
 </main>
 </div></div>
@@ -155,7 +155,7 @@ Object.values(D.tenants).forEach(t=>{if(t.floorLocked)return;const f=tenantFloor
 Object.values(D.edc).forEach(e=>{if(mposOf(e)&&e.kind!=="---")ups.push(["edc",e.id,{kind:"---"}])});
 if(!ups.length){lg("沒有需要更新的資料");return}
 if(!confirm(`將更新 ${ups.length} 筆（機器的樓層／位置、專櫃樓層、綁定 mPOS 的 EDC 改為「---」），確定？`))return;
-try{for(let i=0;i<ups.length;i+=400){const b=db.batch();ups.slice(i,i+400).forEach(([c,id,d])=>b.set(db.collection(C[c]).doc(id),{...d,updatedAt:ts(),updatedBy:"重算："+by},{merge:true}));await b.commit()}
+try{await commitLogged(ups.map(([c,id,d])=>({c,id,t:"merge",data:d})),{act:"recalc",upd:"重算："+by,logBy:by});
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"recalc",act:"recalc",before:null,after:{count:ups.length,sample:ups.slice(0,30).map(([c,id,d])=>({c,id,...d}))}});
 ups.forEach(([c,id,d])=>D[c][id]={...D[c][id],...d});fillFl();render();lg(`完成：更新 ${ups.length} 筆`)}catch(e){lg("失敗："+e.message)}};
 const CK=["no","name","regs","ip","cat","floor","loc","phone","contract","status","pos","edc","note"],CN={no:"櫃號",name:"櫃名",regs:"POS機號",ip:"IP",cat:"類型",floor:"樓層",loc:"位置",phone:"分機",contract:"合約到期",status:"狀態",pos:'POS<br><span class="hs">(+mPOS)</span>',edc:'EDC<br><span class="hs">(實體刷卡機)</span>',note:"備註"};
@@ -214,6 +214,19 @@ async function put(col,id,data){const by=$("#op").value;if(!by){alert("尚未取
 const before=D[col][id]?clean(D[col][id]):null,doc={...data,updatedAt:ts(),updatedBy:by};if(!before)doc.createdAt=ts();
 try{await db.collection(C[col]).doc(id).set(doc,{merge:true});await db.collection(C.log).add({at:ts(),by,col,id,act:before?"update":"create",before,after:data})}catch(e){alert("儲存失敗："+e.message);return false}
 const now=new Date();D[col][id]={...(D[col][id]||{}),...data,id,updatedAt:now,updatedBy:by,...(before?{}:{createdAt:now})};return true}
+// 批次寫入：資料與逐筆變更紀錄同一批送出
+// list: {c:集合, id, t:"set"|"merge"|"del", data}
+const SKIPK=["updatedAt","updatedBy","createdAt"];
+async function commitLogged(list,{act,upd,logBy}){const bid=act+"-"+Date.now(),cur={};
+for(let n=0;n<list.length;n+=200){const b=db.batch();list.slice(n,n+200).forEach(o=>{const ref=db.collection(C[o.c]).doc(o.id),key=o.c+"/"+o.id,before=key in cur?cur[key]:(D[o.c]&&D[o.c][o.id]?clean(D[o.c][o.id]):null);let after=null;
+if(o.t==="del")b.delete(ref);else{after=clean(o.data);const doc={...o.data,updatedAt:ts(),updatedBy:upd};if(o.t==="set"&&!doc.createdAt)doc.createdAt=ts();b.set(ref,doc,o.t==="merge"?{merge:true}:undefined)}
+const next=o.t==="del"?null:o.t==="merge"?{...(before||{}),...after}:{...after,id:o.id};cur[key]=next;
+const keys=new Set([...Object.keys(before||{}),...Object.keys(next||{})]);SKIPK.concat("id").forEach(k=>keys.delete(k));
+if(D[o.c]&&(!before!==!next||[...keys].some(k=>JSON.stringify(before[k]??null)!==JSON.stringify(next[k]??null))))b.set(db.collection(C.log).doc(),{at:ts(),by:logBy,col:o.c,id:o.id,act:!next?"delete":before?"update":"create",before,after,batch:bid})});await b.commit()}
+return bid}
+// 全館換機前備份：重新讀取資料庫，下載成可從匯入頁還原的 JSON
+async function backupDl(){const out={backup:true};for(const k of ["tenants","registers","edc","notes","plans"]){out[k]=[];(await db.collection(C[k]).get()).forEach(d=>out[k].push({...d.data(),id:d.id}))}
+const a=document.createElement("a"),name=`租戶POS備份_換機前_${omNow().f}.json`;a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:"application/json"}));a.download=name;a.click();return name}
 async function del(col,id){const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return false}if(!confirm("確定刪除？"))return false;
 try{await db.collection(C[col]).doc(id).delete();await db.collection(C.log).add({at:ts(),by,col,id,act:"delete",before:clean(D[col][id]),after:null})}catch(e){alert("刪除失敗："+e.message);return false}
 delete D[col][id];return true}
@@ -229,7 +242,7 @@ const val=tr=>{const o={};tr.querySelectorAll("[data-k]").forEach(i=>o[i.dataset
 async function deleteTenant(T){const t=D.tenants[T],by=$("#op").value;if(!t)return;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}
 const nr=regsOf(T).length,ne=edcOf(T).length;if(nr||ne){alert(`此專櫃底下還有 ${nr} 台 POS、${ne} 台 EDC，無法刪除。\n請先用「併入專櫃」併入其他專櫃，或把設備改掛到別的專櫃後再刪除。`);return}
 const ns=notesOf("tenant",T);if(!confirm(`確定刪除專櫃「${t.name}」？${ns.length?`\n其 ${ns.length} 則備註也會一併刪除。`:""}\n此動作無法還原（變更紀錄會保留）。`))return;
-try{const b=db.batch();ns.forEach(n=>b.delete(db.collection(C.notes).doc(n.id)));b.delete(db.collection(C.tenants).doc(T));await b.commit();
+try{await commitLogged([...ns.map(n=>({c:"notes",id:n.id,t:"del"})),{c:"tenants",id:T,t:"del"}],{act:"delete-tenant",upd:by,logBy:by});
 await db.collection(C.log).add({at:ts(),by,col:"tenants",id:T,act:"delete",before:clean(t),after:{deletedNotes:ns.length}});
 ns.forEach(n=>delete D.notes[n.id]);delete D.tenants[T];$("#mod").style.display="none";fillFl();render();toast("已刪除專櫃")}catch(e){alert("刪除失敗："+e.message)}}
 let TNOTE=null;
@@ -308,9 +321,7 @@ if(b.id==="as"||b.id==="ac"){const c=$("#ad").dataset.k;if(await busy(b,()=>save
 if(b.id==="mgo"){const tg=$("#mt").value,s=D.tenants[T],g=D.tenants[tg],by=$("#op").value;if(!g){alert("請選擇要併入的專櫃");return}if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}
 if(!confirm(`確定將「${s.name}」併入 ${g.tenantNo} ${g.name}？\n原專櫃「${s.name}」會被刪除。`))return;
 const rs=regsOf(T),es=edcOf(T),ns=notesOf("tenant",T),u=()=>({updatedAt:ts(),updatedBy:"併入專櫃："+by}),nn=r=>[r.note,"原專櫃名稱："+s.name].filter(Boolean).join("；");
-try{const bt=db.batch();rs.forEach(r=>bt.set(db.collection(C.registers).doc(r.id),{tenantId:tg,note:nn(r),...u()},{merge:true}));es.forEach(x=>bt.set(db.collection(C.edc).doc(x.id),{tenantId:tg,...u()},{merge:true}));ns.forEach(x=>bt.set(db.collection(C.notes).doc(x.id),{targetId:tg,...u()},{merge:true}));
-const fill={};["phone","contractEnd","openedAt"].forEach(k=>{if(!g[k]&&s[k])fill[k]=s[k]});if(Object.keys(fill).length)bt.set(db.collection(C.tenants).doc(tg),{...fill,...u()},{merge:true});
-bt.delete(db.collection(C.tenants).doc(T));await bt.commit();
+try{const fill={};["phone","contractEnd","openedAt"].forEach(k=>{if(!g[k]&&s[k])fill[k]=s[k]});await commitLogged([...rs.map(r=>({c:"registers",id:r.id,t:"merge",data:{tenantId:tg,note:nn(r)}})),...es.map(x=>({c:"edc",id:x.id,t:"merge",data:{tenantId:tg}})),...ns.map(x=>({c:"notes",id:x.id,t:"merge",data:{targetId:tg}})),...(Object.keys(fill).length?[{c:"tenants",id:tg,t:"merge",data:fill}]:[]),{c:"tenants",id:T,t:"del"}],{act:"merge",upd:"併入專櫃："+by,logBy:by});
 await db.collection(C.log).add({at:ts(),by,col:"tenants",id:T,act:"merge",before:clean(s),after:{mergedInto:tg,pos:rs.map(r=>r.id),edc:es.map(x=>x.id),notes:ns.length}});
 rs.forEach(r=>D.registers[r.id]={...r,tenantId:tg,note:nn(r)});es.forEach(x=>D.edc[x.id]={...x,tenantId:tg});ns.forEach(x=>D.notes[x.id]={...x,targetId:tg});Object.assign(g,fill);delete D.tenants[T];
 await syncFloor(tg);$("#am").style.display="none";fillFl();render();openT(tg);toast("已併入")}catch(x){alert("併入失敗："+x.message)}}};
@@ -323,17 +334,17 @@ $("#pf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{patch=JSO
 $("#log").textContent=`歸屬調整：改掛 ${(patch.moves||[]).length} 台、刪除 ${(patch.deletes||[]).length} 筆\n`+(patch.moves||[]).map(m=>`${m.id} → ${m.tenantId} ${(D.tenants[m.tenantId]||{}).name||"（找不到專櫃）"}`).join("\n")+"\n刪除機器："+(patch.deletes||[]).join("、")+"\n刪除 EDC："+(patch.deleteEdc||[]).join("、")+"\n（被改掛機器的 EDC 會一併移到新專櫃）";$("#pg").disabled=false};
 $("#pg").onclick=async()=>{const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}if(!patch||!confirm("確定套用？"))return;
 const mv=(patch.moves||[]).filter(m=>D.registers[m.id]&&D.tenants[m.tenantId]),dl=(patch.deletes||[]).filter(id=>D.registers[id]),tgt={};mv.forEach(m=>tgt[m.id]=m.tenantId);const ed=Object.values(D.edc).filter(e=>tgt[e.registerNo]),de=(patch.deleteEdc||[]).filter(id=>D.edc[id]);
-try{const b=db.batch();mv.forEach(m=>b.set(db.collection(C.registers).doc(m.id),{tenantId:m.tenantId,note:m.note||"",status:"使用中",updatedAt:ts(),updatedBy:"歸屬調整："+by},{merge:true}));dl.forEach(id=>b.delete(db.collection(C.registers).doc(id)));ed.forEach(e=>b.set(db.collection(C.edc).doc(e.id),{tenantId:tgt[e.registerNo],updatedAt:ts(),updatedBy:"歸屬調整："+by},{merge:true}));de.forEach(id=>b.delete(db.collection(C.edc).doc(id)));await b.commit();
+try{await commitLogged([...mv.map(m=>({c:"registers",id:m.id,t:"merge",data:{tenantId:m.tenantId,note:m.note||"",status:"使用中"}})),...dl.map(id=>({c:"registers",id,t:"del"})),...ed.map(e=>({c:"edc",id:e.id,t:"merge",data:{tenantId:tgt[e.registerNo]}})),...de.map(id=>({c:"edc",id,t:"del"}))],{act:"mpos-assign",upd:"歸屬調整："+by,logBy:by});
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"mpos-assign",act:"assign",before:null,after:{moved:mv.map(m=>m.id),deleted:dl,edcMoved:ed.length,edcDeleted:de}});
 mv.forEach(m=>D.registers[m.id]={...D.registers[m.id],tenantId:m.tenantId,note:m.note||"",status:"使用中"});dl.forEach(id=>delete D.registers[id]);ed.forEach(e=>D.edc[e.id]={...e,tenantId:tgt[e.registerNo]});de.forEach(id=>delete D.edc[id]);
 for(const t of new Set(mv.map(m=>m.tenantId)))await syncFloor(t);
 render();fillFl();$("#log").textContent+=`\n完成：改掛 ${mv.length} 台（含 ${ed.length} 台 EDC）、刪除 ${dl.length} 筆機器、${de.length} 筆 EDC`+(mv.length<(patch.moves||[]).length||dl.length<(patch.deletes||[]).length?"（部分項目在資料庫找不到，已略過）":"")}catch(e){$("#log").textContent+="\n失敗："+e.message}};
 // ---------- import
 $("#fi").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{seed=JSON.parse(await f.text())}catch(x){$("#log").textContent="不是有效的 JSON";return}
-$("#log").textContent=Object.keys(seed).map(k=>`${k}：${seed[k].length} 筆`).join("\n");$("#go").disabled=false};
-$("#go").onclick=async()=>{const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}if(!confirm("確定匯入？相同 ID 的資料會被覆蓋。"))return;$("#go").disabled=true;seedFix();
-const map={tenants:"tenants",registers:"registers",edc:"edc",events:"events",notes:"notes"},lg=t=>{$("#log").textContent+="\n"+t};
-try{for(const k of Object.keys(map)){const a=seed[k]||[];for(let i=0;i<a.length;i+=400){const b=db.batch();a.slice(i,i+400).forEach(x=>{const{id,...d}=x;b.set(db.collection(C[k]).doc(id),{...d,createdAt:ts(),updatedAt:ts(),updatedBy:"匯入："+by})});await b.commit();lg(`${k}：${Math.min(i+400,a.length)}/${a.length}`)}}
+$("#log").textContent=Object.keys(seed).filter(k=>Array.isArray(seed[k])).map(k=>`${k}：${seed[k].length} 筆`).join("\n");$("#go").disabled=false};
+$("#go").onclick=async()=>{const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}const bk=seed.backup===true;if(!confirm(bk?"這是備份檔：相同 ID 的資料會還原成備份當時的內容。備份之後新增的資料不會刪除。確定還原？":"確定匯入？相同 ID 的資料會被覆蓋。"))return;$("#go").disabled=true;if(!bk)seedFix();
+const map={tenants:"tenants",registers:"registers",edc:"edc",events:"events",notes:"notes",plans:"plans"},lg=t=>{$("#log").textContent+="\n"+t},T0=v=>v&&typeof v.seconds==="number"?new firebase.firestore.Timestamp(v.seconds,v.nanoseconds||0):v;
+try{for(const k of Object.keys(map)){const a=seed[k]||[];if(!a.length)continue;await commitLogged(a.map(x=>{const{id,...d}=x;if(d.createdAt)d.createdAt=T0(d.createdAt);if(!bk)delete d.createdAt;return{c:k,id,t:"set",data:d}}),{act:bk?"restore":"seed",upd:(bk?"還原備份：":"匯入：")+by,logBy:by});lg(`${k}：${a.length}/${a.length}`)}
 lg("完成，重新載入資料…");await boot();lg("已載入")}catch(e){lg("失敗："+e.message)}$("#go").disabled=false};
 
 
@@ -353,7 +364,7 @@ const regs=Object.values(D.registers).filter(r=>S.has(r.tenantId)&&r.status!=="�
 ips=Object.values(D.registers).filter(r=>r.status==="停用"&&r.ip&&(ids?S.has(r.tenantId):true));
 if(!regs.length&&!edcs.length&&!ips.length)return{regs:0,edcs:0,ips:0};
 const ops=[...regs.map(r=>["registers",r.id,{status:"停用",ip:null}]),...ips.map(r=>["registers",r.id,{ip:null}]),...edcs.map(e=>["edc",e.id,{status:"停用"}])];
-try{for(let n=0;n<ops.length;n+=400){const b=db.batch();ops.slice(n,n+400).forEach(([c,id,d])=>b.set(db.collection(C[c]).doc(id),{...d,updatedAt:ts(),updatedBy:"系統自動：撤櫃／停用連動"},{merge:true}));await b.commit()}
+try{await commitLogged(ops.map(([c,id,d])=>({c,id,t:"merge",data:d})),{act:"auto-disable",upd:"系統自動：撤櫃／停用連動",logBy:"系統自動"});
 await db.collection(C.log).add({at:ts(),by:"系統自動",col:"batch",id:"auto-disable",act:"auto",before:null,after:{tenants:[...S].length,registers:regs.length,edc:edcs.length,ipCleared:ips.length}});
 ops.forEach(([c,id,d])=>{D[c][id]={...D[c][id],...d}})}catch(e){alert("自動停用設備失敗："+e.message);return{regs:0,edcs:0,ips:0}}
 return{regs:regs.length,edcs:edcs.length,ips:ips.length}}
@@ -566,9 +577,8 @@ async function omRun(pl,acq,swap,by){const ops=[];
 pl.clear.filter(e=>!pl.keys.has(e.id)).forEach(e=>ops.push({t:"del",id:e.id}));
 pl.items.forEach(i=>ops.push({t:(!i.ex||(swap&&i.ex.kind!=="無線"))?"set":"merge",id:i.k,data:i.data}));
 const back=(pl.rv||[]).filter(v=>v.on);
-try{if(back.length){const b=db.batch();back.forEach(v=>b.set(db.collection(C.tenants).doc(v.id),{...rvData(),updatedAt:ts(),updatedBy:"OMS匯入：回櫃 "+by},{merge:true}));await b.commit();back.forEach(v=>Object.assign(D.tenants[v.id],rvData()))}
-for(let n=0;n<ops.length;n+=400){const b=db.batch();ops.slice(n,n+400).forEach(o=>{const ref=db.collection(C.edc).doc(o.id);
-if(o.t==="del")b.delete(ref);else b.set(ref,{...o.data,updatedAt:ts(),updatedBy:"OMS匯入："+by,...(o.t==="set"?{createdAt:ts()}:{})},o.t==="merge"?{merge:true}:undefined)});await b.commit()}
+try{if(back.length){await commitLogged(back.map(v=>({c:"tenants",id:v.id,t:"merge",data:rvData()})),{act:"oms-revive",upd:"OMS匯入：回櫃 "+by,logBy:by});back.forEach(v=>Object.assign(D.tenants[v.id],rvData()))}
+await commitLogged(ops.map(o=>({c:"edc",...o})),{act:"oms-"+acq,upd:"OMS匯入："+by,logBy:by});
 const add=pl.items.filter(i=>!i.ex).length;
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"oms-import",act:"oms",before:null,after:{acquirer:acq,file:OM.file,swap,added:add,updated:pl.items.length-add,rebind:pl.items.filter(i=>i.rebind).length,cleared:pl.clear.length,missingPos:pl.missing.length,warnings:pl.warns.length,revived:back.map(v=>v.id),skippedTenants:(pl.rv||[]).filter(v=>!v.on).map(v=>v.id)}});
 ops.forEach(o=>{if(o.t==="del")delete D.edc[o.id];else D.edc[o.id]={...(o.t==="merge"?D.edc[o.id]:{}),...o.data,id:o.id}});
@@ -578,9 +588,9 @@ if(b.id==="omcsv"){const R=[["類型","檔案列","POS機號","EDC代碼","說�
 pl.clear.forEach(x=>R.push(["將清除（全館換機）","",x.registerNo,x.tid,x.id]));pl.items.forEach(i=>R.push([i.ex?(i.rebind?"更新（改綁）":"更新"):"新增",i.x.row,i.x.pos,i.x.tid,""]));
 const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+R.map(r=>r.map(c=>`"${String(c??"").replace(/"/g,'""')}"`).join(",")).join("\r\n")],{type:"text/csv"}));a.download="OMS匯入報告_"+acq+".csv";a.click();return}
 if(b.id==="omgo"){const by=$("#op").value;if(!by){alert("尚未取得操作人姓名，請重新整理頁面");return}
-if(swap&&!confirm(`全館換機：將刪除 ${pl.clear.length} 筆有線 ${acq} EDC，無法還原。\n確定繼續？`))return;
+if(swap&&!confirm(`全館換機：將刪除 ${pl.clear.length} 筆有線 ${acq} EDC。\n匯入前會先下載完整備份檔。確定繼續？`))return;
 const add=pl.items.filter(i=>!i.ex).length;if(!confirm(`確定匯入 ${acq} EDC？\n新增 ${add} 筆、更新 ${pl.items.length-add} 筆。`+rvMsg(pl.rv)))return;
-await busy(b,()=>omRun(pl,acq,swap,by))}};
+await busy(b,async()=>{if(swap){let f;try{f=await backupDl()}catch(x){alert("備份失敗，已停止匯入："+x.message);return}if(!confirm(`已下載備份檔「${f}」。\n請確認檔案已存到電腦，按「確定」開始換機匯入。`))return}return omRun(pl,acq,swap,by)})}};
 
 // ---------- OMS import (POS)
 function omParsePos(rows){const hr=rows.findIndex((r,i)=>i<20&&(c=>c.pos!=null&&c.tn!=null&&c.tid==null)(omCols(r)));
@@ -645,8 +655,7 @@ pl.newT.forEach(v=>ops.push({c:"tenants",id:v.id,t:"set",data:v.data}));
 const ids=new Set([...pl.tUpd.keys(),...pl.floorUpd.map(f=>f.id)]);ids.forEach(id=>{const u={...(pl.tUpd.get(id)||{u:{}}).u};if(fl[id])u.floor=fl[id];ops.push({c:"tenants",id,t:"merge",data:u})});
 pl.regItems.forEach(i=>ops.push({c:"registers",id:i.id,t:i.ex?"merge":"set",data:i.d}));
 pl.edcMove.forEach(m=>ops.push({c:"edc",id:m.e.id,t:"merge",data:{tenantId:m.tid}}));pl.kindFix.forEach(e=>ops.push({c:"edc",id:e.id,t:"merge",data:{kind:"---"}}));
-try{for(let n=0;n<ops.length;n+=400){const b=db.batch();ops.slice(n,n+400).forEach(o=>{const ref=db.collection(C[o.c]).doc(o.id);
-b.set(ref,{...o.data,updatedAt:ts(),updatedBy:"OMS匯入："+by,...(o.t==="set"?{createdAt:ts()}:{})},o.t==="merge"?{merge:true}:undefined)});await b.commit()}
+try{await commitLogged(ops,{act:"oms-pos",upd:"OMS匯入："+by,logBy:by});
 const nw=pl.regItems.filter(i=>!i.ex).length;
 await db.collection(C.log).add({at:ts(),by,col:"batch",id:"oms-pos-import",act:"oms",before:null,after:{file:OM.file,newPos:nw,updatedPos:pl.regItems.length-nw,moved:pl.movedN,newTenants:pl.newT.size,tenantUpdates:pl.tUpd.size,floorUpdates:pl.floorUpd.length,edcMoved:pl.edcMove.length,diffs:pl.diffs.length,warnings:pl.warns.length,revived:(pl.rv||[]).filter(v=>v.on).map(v=>v.id),skippedTenants:(pl.rv||[]).filter(v=>!v.on).map(v=>v.id)}});
 ops.forEach(o=>{D[o.c][o.id]={...(o.t==="merge"?D[o.c][o.id]:{}),...o.data,id:o.id}});

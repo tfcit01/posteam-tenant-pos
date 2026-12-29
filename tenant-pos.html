@@ -390,20 +390,20 @@ $("#ocnt").textContent=rows.length+" 筆"}
 const PD=d=>d?String(d).slice(0,10):"",z2=n=>String(n).padStart(2,"0"),PTD=()=>{const d=new Date();return`${d.getFullYear()}-${z2(d.getMonth()+1)}-${z2(d.getDate())}`};
 let PYR=new Date().getFullYear(),PMO=new Date().getMonth()+1;
 function planItems(){const it=[],W=new Set(Object.values(D.plans).filter(p=>p.type==="out"&&p.whole&&!p.done).map(p=>p.tenantId));
-Object.values(D.plans).forEach(p=>{if(p.type==="out"&&PD(p.date))it.push({k:p.whole?"out":"part",po:true,d:PD(p.date),id:p.id,name:(D.tenants[p.tenantId]||{}).name||p.name,regs:(p.regNos||[]).join("、"),note:p.note||"",done:!!p.done,late:!p.done&&PD(p.date)<PTD()})});
-Object.values(D.tenants).forEach(t=>{if(W.has(t.id)||t.isVirtual||t.status==="虛擬"||t.status==="已撤櫃"||t.moveOutSkip)return;const d=PD(t.moveOutDate||t.contractEnd);if(d)it.push({k:"out",d,id:t.id,name:t.name,man:!!t.moveOutDate,note:t.moveOutNote||""})});
-Object.values(D.plans).forEach(p=>{if(p.type==="out")return;if(PD(p.installDate))it.push({k:"in",d:PD(p.installDate),id:p.id,name:p.name,eq:p.equipment||""});if(PD(p.openDate))it.push({k:"open",d:PD(p.openDate),id:p.id,name:p.name,eq:p.equipment||""})});return it}
+Object.values(D.plans).forEach(p=>{if(p.type==="out"&&PD(p.date))it.push({k:p.whole?"out":"part",po:true,d:PD(p.date),tm:p.time||"",id:p.id,name:(D.tenants[p.tenantId]||{}).name||p.name,regs:(p.regNos||[]).join("、"),note:p.note||"",done:!!p.done,late:!p.done&&PD(p.date)<PTD()})});
+Object.values(D.tenants).forEach(t=>{if(W.has(t.id)||t.isVirtual||t.status==="虛擬"||t.status==="已撤櫃"||t.moveOutSkip)return;const d=PD(t.moveOutDate||t.contractEnd);if(d)it.push({k:"out",d,id:t.id,name:t.name,man:!!t.moveOutDate,tm:t.moveOutDate&&t.moveOutTime||"",note:t.moveOutNote||""})});
+Object.values(D.plans).forEach(p=>{if(p.type==="out")return;if(PD(p.installDate))it.push({k:"in",d:PD(p.installDate),tm:p.installTime||"",id:p.id,name:p.name,eq:p.equipment||""});if(PD(p.openDate))it.push({k:"open",d:PD(p.openDate),id:p.id,name:p.name,eq:p.equipment||""})});return it}
 const pchip=x=>{const out=x.k==="out"||x.k==="part",cls=x.po?`${x.k}${x.done?" done":x.late?" late":x.k==="out"?" man":""}`:`${x.k}${x.k==="out"?(x.man?" man":" est"):""}`,
 pre=x.po?(x.done?"✓ ":x.late?"逾期 ":"")+(x.k==="out"?"撤":"撤機"):out?"撤":x.k==="in"?"裝":"開",tail=x.po?(x.regs?" · "+x.regs:""):(x.eq?" · "+x.eq:"");
-return`<div class="pc ${cls}" data-k="${x.po?"po":x.k}" data-id="${esc(x.id)}" title="${esc(x.name+(x.regs?"｜"+x.regs:"")+(x.note?"｜"+x.note:"")+(x.eq?"｜"+x.eq:""))}">${pre} ${esc(x.name)}${esc(tail)}</div>`};
+return`<div class="pc ${cls}" data-k="${x.po?"po":x.k}" data-id="${esc(x.id)}" title="${esc((x.tm?x.tm+" ":"")+x.name+(x.regs?"｜"+x.regs:"")+(x.note?"｜"+x.note:"")+(x.eq?"｜"+x.eq:""))}">${x.tm?esc(x.tm)+" ":""}${pre} ${esc(x.name)}${esc(tail)}</div>`};
 const pOpen=(k,id)=>k==="po"?openOut(id):k==="out"?openMoveOut(id):openPlan(id);
 function planRender(){const it=planItems(),by={},st={},td=PTD(),cm=td.slice(0,7);it.forEach(x=>(by[x.d]=by[x.d]||[]).push(x));
 const bump=(m,f)=>{(st[m]=st[m]||{i:0,o:0})[f]++};Object.values(D.plans).forEach(p=>{const d=PD(p.installDate)||PD(p.openDate);if(d)bump(d.slice(0,7),"i")});it.filter(x=>x.k==="out").forEach(x=>bump(x.d.slice(0,7),"o"));
 let ti=0,to=0;const cards=Array.from({length:12},(_,i)=>{const m=`${PYR}-${z2(i+1)}`,s=st[m]||{i:0,o:0};ti+=s.i;to+=s.o;return`<button class="mc${PMO===i+1?" on":""}${m===cm?" cur":""}" data-m="${i+1}"><b>${i+1}月</b><span class="ci">進櫃 ${s.i}</span><span class="co">撤櫃 ${s.o}</span></button>`}).join("");
 const first=new Date(PYR,PMO-1,1).getDay(),days=new Date(PYR,PMO,0).getDate();let cal=["日","一","二","三","四","五","六"].map(w=>`<div class="wk">${w}</div>`).join("")+'<div class="bl"></div>'.repeat(first);
-for(let d=1;d<=days;d++){const ds=`${PYR}-${z2(PMO)}-${z2(d)}`,L=(by[ds]||[]).sort((a,b)=>({out:0,part:.5,in:1,open:2}[a.k]-{out:0,part:.5,in:1,open:2}[b.k])||(b.man?1:0)-(a.man?1:0));
+for(let d=1;d<=days;d++){const ds=`${PYR}-${z2(PMO)}-${z2(d)}`,L=(by[ds]||[]).sort((a,b)=>String(a.tm||"99").localeCompare(String(b.tm||"99"))||({out:0,part:.5,in:1,open:2}[a.k]-{out:0,part:.5,in:1,open:2}[b.k])||(b.man?1:0)-(a.man?1:0));
 cal+=`<div class="pd${ds===td?" td":""}"><div class="dn2" data-d="${ds}">${d}</div>${L.slice(0,4).map(pchip).join("")}${L.length>4?`<div class="more" data-d="${ds}">+${L.length-4} 更多</div>`:""}</div>`}
-$("#pcont").innerHTML=`<div class="pbar"><button class="s" id="pyp">‹</button><b style="font-size:16px">${PYR} 年</b><button class="s" id="pyn">›</button><span style="color:#475569">全年合計：進櫃 <b class="ci" style="color:#1d4ed8">${ti}</b>　撤櫃 <b style="color:#b91c1c">${to}</b></span><span class="sp"></span><button class="p" id="padd">＋新增進櫃</button><button class="p" id="oadd">＋建立撤櫃</button></div>
+$("#pcont").innerHTML=`<div class="pbar"><button class="s" id="pyp">‹</button><b style="font-size:16px">${PYR} 年</b><button class="s" id="pyn">›</button><span style="color:#475569">全年合計：進櫃 <b class="ci" style="color:#1d4ed8">${ti}</b>　撤櫃 <b style="color:#b91c1c">${to}</b></span><span class="sp"></span><button class="p" id="padd">＋進櫃</button><button class="p" id="oadd">＋撤櫃</button></div>
 <div class="mcs">${cards}</div>
 <div class="pbar"><button class="s" id="pmp">‹</button><h2>${PYR} 年 ${PMO} 月</h2><button class="s" id="pmn">›</button><button class="s" id="pto">今天</button>
 <span class="lg"><span><span class="pc out est" style="display:inline-block">撤</span> 預估撤櫃（依合約到期日）</span><span><span class="pc out man" style="display:inline-block">撤</span> 已確認撤櫃日</span><span><span class="pc part" style="display:inline-block">撤機</span> 部分撤機（不計入撤櫃數）</span><span><span class="pc out late" style="display:inline-block">逾期</span> 未按完成</span><span><span class="pc in" style="display:inline-block">裝</span> 安裝日</span><span><span class="pc open" style="display:inline-block">開</span> 開幕日</span></span></div>
@@ -418,27 +418,27 @@ if(x.classList.contains("pc")){if(x.dataset.id)pOpen(x.dataset.k,x.dataset.id);r
 if(x.dataset.d)openDay(x.dataset.d)};
 function openMoveOut(id){const t=D.tenants[id];if(!t)return;const eff=PD(t.moveOutDate||t.contractEnd);$("#ad").dataset.k="moveout";$("#ad").dataset.id=id;
 $("#ad").innerHTML=`<b style="font-size:16px">撤櫃日調整</b><p>${esc(t.tenantNo||"")} ${esc(t.name)}<br><span class="pv">合約到期日：${esc(PD(t.contractEnd)||"—")}（預估撤櫃日依此）</span></p>
-<div id="af"><label>撤櫃日<input type="date" id="mdt" value="${esc(eff)}"></label><label>來源備註<input id="mnt" value="${esc(t.moveOutNote||"")}" placeholder="例如：樓管 Email 12/05 通知"></label>
+<div id="af"><label>撤櫃日<input type="date" id="mdt" value="${esc(eff)}"></label><label>撤櫃時間<input type="time" id="mtm" value="${esc(t.moveOutTime||"")}"></label><label>來源備註<input id="mnt" value="${esc(t.moveOutNote||"")}" placeholder="例如：樓管 Email 12/05 通知"></label>
 <label>不列入<span><input type="checkbox" id="msk"${t.moveOutSkip?" checked":""}> 已續約／不撤櫃</span></label></div>
 <div class="bar"><button class="p" id="mos">儲存</button><button class="s" id="mor">恢復預估</button><button class="s" id="mot">開啟專櫃</button><button class="s" id="ax">取消</button></div>`;$("#am").style.display="block"}
 function openPlan(id){const p=id?D.plans[id]:{};$("#ad").dataset.k="plan";$("#ad").dataset.id=id||"";
 $("#ad").innerHTML=`<b style="font-size:16px">${id?"編輯":"新增"}進櫃計畫</b><div id="af"><label>專櫃<input id="pn" list="ptn" value="${esc(p.name||"")}" placeholder="櫃名（可選現有專櫃）"></label>
-<label>安裝日<input type="date" id="pi" value="${esc(PD(p.installDate))}"></label><label>開幕日<input type="date" id="po" value="${esc(PD(p.openDate))}"></label>
+<label>安裝日<input type="date" id="pi" value="${esc(PD(p.installDate))}"></label><label>安裝時間<input type="time" id="pit" value="${esc(p.installTime||"")}"></label><label>開幕日<input type="date" id="po" value="${esc(PD(p.openDate))}"></label>
 <label>設備類型<input id="pe" list="pdl" value="${esc(p.equipment||"")}" placeholder="例如：PP-9635 ×2、EDC"></label><label>備註<input id="pt" value="${esc(p.note||"")}"></label></div>
 <datalist id="ptn">${Object.values(D.tenants).filter(t=>!t.isVirtual).map(t=>`<option value="${esc(t.name)}">${esc(t.tenantNo||"")}</option>`).join("")}</datalist><datalist id="pdl">${["PP-9635","大黑","mPOS","紀念品POS","人工售票","KIOSK","EDC","PP-9635 + EDC"].map(x=>`<option>${x}</option>`).join("")}</datalist>
 <div class="bar"><button class="p" id="pls">儲存</button>${id?'<button class="s d" id="pld">刪除</button>':""}<button class="s" id="ax">取消</button></div>`;$("#am").style.display="block"}
-function openDay(d){const L=planItems().filter(x=>x.d===d);$("#ad").dataset.k="day";
+function openDay(d){const L=planItems().filter(x=>x.d===d).sort((a,b)=>String(a.tm||"99").localeCompare(String(b.tm||"99")));$("#ad").dataset.k="day";
 $("#ad").innerHTML=`<b style="font-size:16px">${esc(d)}（${L.length} 項）</b><div class="dl2" id="dl2">${L.map(pchip).join("")||"沒有項目"}</div><div class="bar"><button class="s" id="ax">關閉</button></div>`;$("#am").style.display="block"}
 async function planClick(e){const b=e.target,k=$("#ad").dataset.k,id=$("#ad").dataset.id,cl=()=>{$("#am").style.display="none";planRender()};
 if(k==="day"){const c=b.closest(".pc");if(c)pOpen(c.dataset.k,c.dataset.id);return}
 if(k==="outplan"){await outClick(b,id,cl);return}
 if(b.id==="pls"&&k==="plan"){const v=n=>$("#"+n).value.trim(),name=v("pn");if(!name){alert("請輸入專櫃名稱");return}if(!v("pi")&&!v("po")){alert("請至少填入安裝日或開幕日");return}
-const t=Object.values(D.tenants).find(x=>x.name===name||x.tenantNo===name),d={name,installDate:v("pi")||null,openDate:v("po")||null,equipment:v("pe")||null,note:v("pt")||null,tenantId:t?t.id:null};if(!id)d.createdBy=$("#op").value;
+const t=Object.values(D.tenants).find(x=>x.name===name||x.tenantNo===name),d={name,installDate:v("pi")||null,installTime:v("pit")||null,openDate:v("po")||null,equipment:v("pe")||null,note:v("pt")||null,tenantId:t?t.id:null};if(!id)d.createdBy=$("#op").value;
 if(await busy(b,()=>put("plans",id||"p"+Date.now(),d))){toast("已儲存進櫃計畫");cl()}return}
 if(b.id==="pld"&&k==="plan"){if(await busy(b,()=>del("plans",id))){toast("已刪除");cl()}return}
 if(k==="moveout"){
-if(b.id==="mos"){const d=$("#mdt").value,sk=$("#msk").checked;if(!d&&!sk){alert("請選擇撤櫃日");return}if(await busy(b,()=>put("tenants",id,{moveOutDate:d||null,moveOutNote:$("#mnt").value.trim()||null,moveOutSkip:sk}))){toast("已更新撤櫃日");cl()}return}
-if(b.id==="mor"){if(await busy(b,()=>put("tenants",id,{moveOutDate:null,moveOutNote:null,moveOutSkip:false}))){toast("已恢復為合約到期日");cl()}return}
+if(b.id==="mos"){const d=$("#mdt").value,sk=$("#msk").checked;if(!d&&!sk){alert("請選擇撤櫃日");return}if(await busy(b,()=>put("tenants",id,{moveOutDate:d||null,moveOutTime:$("#mtm").value||null,moveOutNote:$("#mnt").value.trim()||null,moveOutSkip:sk}))){toast("已更新撤櫃日");cl()}return}
+if(b.id==="mor"){if(await busy(b,()=>put("tenants",id,{moveOutDate:null,moveOutTime:null,moveOutNote:null,moveOutSkip:false}))){toast("已恢復為合約到期日");cl()}return}
 if(b.id==="mot"){$("#am").style.display="none";openT(id)}}}
 $("#am").addEventListener("click",planClick);
 
@@ -450,10 +450,10 @@ const covers=(T,ids)=>liveRegs(T).every(r=>ids.includes(r.id));
 function openOut(id){const p=id?D.plans[id]:null;OUT={T:p?p.tenantId:null,sel:new Set(p?p.registers||[]:[])};$("#ad").dataset.k="outplan";$("#ad").dataset.id=id||"";
 const t=p&&D.tenants[p.tenantId],ro=!!(p&&(p.done||!t));
 const head=`<b style="font-size:16px">${!p?"建立撤櫃":p.done?"撤櫃紀錄（已完成）":"撤櫃計畫"}</b>`;
-if(ro){$("#ad").innerHTML=`${head}<p>${esc(t?tLabel(t):p.name+"（專櫃已不存在）")}<br>撤櫃日 ${esc(PD(p.date))}　${p.whole?"整櫃":"部分撤機"}<br>POS：${esc((p.regNos||[]).join("、")||"無")}<br><span class="pv">${esc(p.note||"")}${p.done?`　完成：${esc(p.doneBy||"")} ${esc(p.doneDate||"")}`:""}</span></p><div class="bar">${t?'<button class="s" id="oopen">開啟專櫃</button>':""}<button class="s d" id="odel">刪除紀錄</button><button class="s" id="ax">關閉</button></div>`}
+if(ro){$("#ad").innerHTML=`${head}<p>${esc(t?tLabel(t):p.name+"（專櫃已不存在）")}<br>撤櫃日 ${esc(PD(p.date))} ${esc(p.time||"")}　${p.whole?"整櫃":"部分撤機"}<br>POS：${esc((p.regNos||[]).join("、")||"無")}<br><span class="pv">${esc(p.note||"")}${p.done?`　完成：${esc(p.doneBy||"")} ${esc(p.doneDate||"")}`:""}</span></p><div class="bar">${t?'<button class="s" id="oopen">開啟專櫃</button>':""}<button class="s d" id="odel">刪除紀錄</button><button class="s" id="ax">關閉</button></div>`}
 else{const ts_=Object.values(D.tenants).filter(x=>!x.isVirtual&&x.status!=="虛擬"&&x.status!=="已撤櫃");
 $("#ad").innerHTML=`${head}<div id="af"><label>POS機號<input id="opos" list="oposl" placeholder="輸入機號帶出專櫃"></label><label>專櫃<input id="oten" list="otenl" placeholder="或選擇櫃號／櫃名" value="${esc(t?tLabel(t):"")}"></label>
-<div id="olist"></div><label>撤櫃日<input type="date" id="odate" value="${esc(p?PD(p.date):"")}"></label><label>來源備註<input id="onote" value="${esc(p&&p.note||"")}" placeholder="例如：樓管 Email 12/05 通知"></label></div>
+<div id="olist"></div><label>撤櫃日<input type="date" id="odate" value="${esc(p?PD(p.date):"")}"></label><label>撤櫃時間<input type="time" id="otime" value="${esc(p&&p.time||"")}"></label><label>來源備註<input id="onote" value="${esc(p&&p.note||"")}" placeholder="例如：樓管 Email 12/05 通知"></label></div>
 <datalist id="oposl">${ts_.flatMap(x=>liveRegs(x.id).map(r=>`<option value="${esc(r.registerNo)}">${esc(x.name)}</option>`)).join("")}</datalist><datalist id="otenl">${ts_.map(x=>`<option value="${esc(tLabel(x))}"></option>`).join("")}</datalist>
 <div class="bar"><button class="p" id="osave">儲存</button>${p?'<button class="p" id="odone">完成撤機</button><button class="s d" id="odel">取消此計畫</button><button class="s" id="oopen">開啟專櫃</button>':""}<button class="s" id="ax">關閉</button></div>`;outList()}
 $("#am").style.display="block"}
@@ -469,11 +469,11 @@ else if(x.id==="oall"){OUT.sel=new Set();document.querySelectorAll(".ock").forEa
 else if(x.classList.contains("ock")){x.checked?OUT.sel.add(x.value):OUT.sel.delete(x.value);outKind()}});
 async function outSave(id){const T=OUT.T,t=D.tenants[T],date=$("#odate").value;if(!t){alert("請指定 POS 機號或專櫃");return null}
 const ids=liveRegs(T).map(r=>r.id).filter(i=>OUT.sel.has(i));if(!ids.length&&liveRegs(T).length){alert("請勾選要撤的 POS");return null}if(!date){alert("請選擇撤櫃日");return null}
-const pid=id||"o"+Date.now(),d={type:"out",tenantId:T,name:t.name,registers:ids,regNos:ids.map(i=>D.registers[i].registerNo),whole:covers(T,ids),date,note:$("#onote").value.trim()||null,done:false};if(!id)d.createdBy=$("#op").value;
+const pid=id||"o"+Date.now(),d={type:"out",tenantId:T,name:t.name,registers:ids,regNos:ids.map(i=>D.registers[i].registerNo),whole:covers(T,ids),date,time:$("#otime").value||null,note:$("#onote").value.trim()||null,done:false};if(!id)d.createdBy=$("#op").value;
 return(await put("plans",pid,d))?pid:null}
 async function outDone(id){const p=D.plans[id],T=p.tenantId,t=D.tenants[T];const ids=(p.registers||[]).filter(i=>D.registers[i]&&D.registers[i].tenantId===T),nos=ids.map(i=>D.registers[i].registerNo),whole=covers(T,ids);
 const rs=ids.map(i=>D.registers[i]).filter(r=>r.status!=="停用"),es=edcOf(T).filter(e=>e.status!=="停用"&&(whole||nos.includes(e.registerNo)));
-if(!confirm(`完成撤機：${t.name}\n撤櫃日 ${p.date}\nPOS ${rs.length} 台停用並清除 IP：${rs.map(r=>r.registerNo).join("、")||"無"}\nEDC ${es.length} 台停用\n確定？`))return false;
+if(!confirm(`完成撤機：${t.name}\n撤櫃日 ${p.date} ${p.time||""}\nPOS ${rs.length} 台停用並清除 IP：${rs.map(r=>r.registerNo).join("、")||"無"}\nEDC ${es.length} 台停用\n確定？`))return false;
 for(const r of rs)if(!await put("registers",r.id,{status:"停用",ip:null}))return false;
 for(const e of es)if(!await put("edc",e.id,{status:"停用"}))return false;
 const note=await syncTenantStatus(T);await syncFloor(T);
@@ -544,7 +544,7 @@ function rvDone(m){return[...m.values()].map(v=>({...v,diff:!!v.fname&&nz(v.fnam
 const rvHtml=(L,src)=>L.length?`<h3 class="bad">OMS檔案內有使用中設備，但系統為已撤櫃（${L.length} 櫃）</h3><p class="pv">勾選＝回櫃：專櫃改回「營業中」並匯入資料。不勾選＝該櫃本次資料整櫃略過。櫃名不覆蓋，紅字表示檔案櫃名不同，請匯入後到專櫃詳情確認。</p><table style="width:auto"><tr><th>回櫃</th><th>櫃號</th><th>系統櫃名</th><th>檔案櫃名</th><th>合約到期日（${src}）</th><th>使用中筆數</th></tr>${L.map(v=>`<tr><td><input type="checkbox" class="rvk" data-id="${esc(v.id)}" style="width:auto"${v.on?" checked":""}></td><td>${esc(v.no)}</td><td>${esc(v.name)}</td><td${v.diff?' class="bad"':""}>${esc(v.fname||"—")}</td><td>${esc(v.end||"空白")}</td><td>${v.n}</td></tr>`).join("")}</table>`:"";
 const rvRows=L=>[["櫃號","系統櫃名","檔案櫃名","合約到期日","櫃名不同","使用中筆數","處理"],...L.map(v=>[v.no,v.name,v.fname,v.end,v.diff?"是":"",v.n,v.on?"回櫃（改為營業中）":"整櫃略過"])];
 const rvMsg=L=>L.length?`\n已撤櫃專櫃：回櫃 ${L.filter(v=>v.on).length} 櫃、整櫃略過 ${L.filter(v=>!v.on).length} 櫃。`:"";
-const rvData=()=>({status:"營業中",moveOutDate:null,moveOutNote:null,moveOutSkip:false});
+const rvData=()=>({status:"營業中",moveOutDate:null,moveOutTime:null,moveOutNote:null,moveOutSkip:false});
 function rvPlanPos(){const m=new Map(),end={},by={};Object.values(D.tenants).forEach(t=>{if(t.tenantNo&&!by[t.tenantNo])by[t.tenantNo]=t});
 OM.rows.forEach(x=>{if(x.to&&x.to>(end[x.tn]||""))end[x.tn]=x.to});
 OM.rows.forEach(x=>{const t=by[x.tn];if(x.status!=="停用"&&rvHit(t,end[x.tn]||t&&t.contractEnd))rvAdd(m,t,end[x.tn],x.tname)});

@@ -61,6 +61,7 @@ th.sk{cursor:pointer;user-select:none}th.sk:hover{background:#d5dbe3}
 .pc.out.est{background:#fff;border:1px dashed #dc2626;color:#b91c1c}.pc.out.man{background:#fee2e2;border:1px solid #dc2626;color:#991b1b;font-weight:700}.pc.in{background:#dbeafe;color:#1e40af}.pc.open{background:#dcfce7;color:#166534}
 .pc.part{background:#ffedd5;border:1px solid #ea580c;color:#9a3412}.pc.out.late,.pc.part.late{background:#b91c1c;border:1px solid #7f1d1d;color:#fff;font-weight:700}.pc.out.done,.pc.part.done{background:#f1f5f9;border:1px solid #94a3b8;color:#64748b;font-weight:400}
 .orow{display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-bottom:1px solid #e5e7eb;font-size:13px}.orow input{width:auto}
+.rpt{width:auto;min-width:760px}.rpt th{cursor:pointer}.rpt td{white-space:nowrap}#v-report{overflow-x:auto}
 .more{font-size:12px;color:#2f62c9;cursor:pointer}.lg{font-size:12px;color:#475569;display:flex;gap:12px;flex-wrap:wrap}
 .dl2{max-height:60vh;overflow:auto}.dl2 .pc{white-space:normal;margin:4px 0;font-size:13px}
 tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;padding:4px 8px;border-top:2px solid #94a3b8}
@@ -77,7 +78,7 @@ tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;paddin
 <div id="app"><aside id="tower"><div class="tm"><img src="tower.png" alt="" aria-hidden="true"><div id="tfl"></div></div></aside>
 <div id="rp">
 <header><h1>租戶 POS 資料維護</h1>
-<nav><button data-v="tenants" class="on">專櫃</button><button data-v="plan">進撤櫃計畫</button><button data-v="old">舊櫃位查詢</button><button data-v="search">查詢</button><button data-v="import">匯入</button></nav>
+<nav><button data-v="tenants" class="on">專櫃</button><button data-v="plan">進撤櫃計畫</button><button data-v="old">舊櫃位查詢</button><button data-v="search">查詢</button><button data-v="report">報表</button><button data-v="import">匯入</button></nav>
 <span class="sp"></span>操作人 <output id="op" style="font-weight:700"></output><span id="msg"></span><button class="s" id="out">登出</button></header>
 <main>
 <section id="v-tenants"><div class="bar"><input id="q" style="width:290px" placeholder="櫃號／櫃名／分機／機號／IP／TID"><select id="fl"></select>
@@ -89,7 +90,8 @@ tr.sep td{background:#e2e8f0;color:#475569;font-weight:700;font-size:12px;paddin
 <div id="ow"><table style="width:auto;min-width:900px"><thead><tr><th>類型</th><th>櫃號</th><th>櫃名</th><th>樓層</th><th>POS機號</th><th>合約到期</th><th>POS</th><th>EDC</th></tr></thead><tbody id="obody"></tbody></table></div></section>
 <section id="v-plan" hidden><div id="pcont"></div></section>
 <section id="v-search" hidden><div class="bar"><input id="gq" size="40" placeholder="輸入機號、IP、TID、櫃號、櫃名或分機（至少 2 字）" autofocus></div><div id="sr"></div></section>
-<section id="v-import" hidden><p>選擇 <b>tenant-pos-seed.json</b>（或換機前備份檔）。相同 ID 會被覆蓋（可重複匯入）；資料原樣寫入，含重複與過期合約，疑義以標記顯示。</p>
+<section id="v-report" hidden></section>
+<section id="v-import" hidden><p>mPOS 資產編號：選擇含「資產編號」「機號」欄位的 Excel。 <input type="file" id="asf" accept=".xlsx,.xls,.csv"></p><hr><p>選擇 <b>tenant-pos-seed.json</b>（或換機前備份檔）。相同 ID 會被覆蓋（可重複匯入）；資料原樣寫入，含重複與過期合約，疑義以標記顯示。</p>
 <div class="bar"><input type="file" id="fi" accept=".json"><button class="p" id="go" disabled>開始匯入</button></div><pre id="log">尚未選擇檔案</pre><hr><p>已匯入的資料：依機號重新計算「樓層」與「位置號碼」，並把綁定 mPOS 的 EDC 的有線/無線欄設為「---」，寫入資料庫（只更新有變動的資料）。</p><button class="p" id="rc">依機號重算樓層、位置與 mPOS EDC</button><hr><p>機器歸屬調整：選擇 <b>mpos-assign-patch.json</b>，把指定機器改掛到對應專櫃，並刪除異常機號。</p><div class="bar"><input type="file" id="pf" accept=".json"><button class="p" id="pg" disabled>套用歸屬調整</button></div>
 <hr><h3>匯入 OMS 資料</h3>
 <div class="bar"><label>資料類型 <select id="omt"><option value="pos">POS資料</option><option value="中信" selected>中信EDC資料</option><option value="聯信">聯信EDC資料</option></select></label>
@@ -129,7 +131,7 @@ const m=await db.collection(C.meta).doc("operators").get();OPS=m.exists?m.data()
 fillFl();render();msg("");const nm=USERS[ME.email];if(nm){setOp(nm);startupCheck()}else askOperator(startupCheck)}
 function setOp(n){$("#op").value=n;saveMe({email:ME.email,name:n})}
 function fillFl(){const s=new Set(Object.values(D.tenants).filter(t=>!isOld(t)).map(t=>t.floor).filter(Boolean));$("#fl").innerHTML='<option value="">全部樓層</option>'+opts([...s].sort((a,b)=>fo(a)-fo(b)||a.localeCompare(b)))}
-function showTab(v){document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["tenants","plan","old","search","import"].forEach(x=>$("#v-"+x).hidden=x!==v);if(v==="plan")planRender();if(v==="old")oldRender()}
+function showTab(v){document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x.dataset.v===v));["tenants","plan","old","search","report","import"].forEach(x=>$("#v-"+x).hidden=x!==v);if(v==="plan")planRender();if(v==="old")oldRender();if(v==="report")rptRender()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>showTab(b.dataset.v));
 const cs=t=>{if(!t.contractEnd)return["無資料",""];const td=PTD();if(t.contractEnd<td)return["已到期","bad"];const d=(new Date(t.contractEnd)-new Date(td))/864e5;return d<=90?["90日內","warn"]:["有效",""]};
 const isOld=t=>t.status==="已撤櫃"&&!!t.contractEnd&&t.contractEnd<PTD();
@@ -269,7 +271,7 @@ function openT(id){curT=id;DIRTY=false;const t=D.tenants[id];if(!t)return;
 const rs=regsOf(id).sort((a,b)=>String(a.registerNo).localeCompare(String(b.registerNo))),ord={};rs.forEach((r,i)=>ord[r.registerNo]=i);
 const es=edcOf(id).sort((a,b)=>(ord[a.registerNo]??999)-(ord[b.registerNo]??999)||String(a.tid).localeCompare(String(b.tid)));if(ESORT)es.sort(ecmp);const ns=Object.values(D.notes).filter(n=>n.scope==="tenant"?n.targetId===id:n.scope==="register"?rs.some(r=>r.registerNo===n.targetId||r.id===n.targetId):n.scope==="edc"?es.some(e=>e.tid===n.targetId):false),ea=es.filter(x=>x.status!=="停用"&&!mposOf(x)),mp=es.filter(x=>x.status!=="停用"&&mposOf(x)).length,sp=es.filter(x=>x.status==="停用").length;
 const f=(k,l,type)=>`<label>${l}<input data-k="${k}" type="${type||"text"}" value="${esc(t[k])}"></label>`,fl=x=>(x.flags||[]).map(y=>`<span class="b">${y}</span>`).join("");
-const regRow=r=>`<tr data-c="registers" data-id="${esc(r.id)}"${r.status==="停用"?' class="off"':""}><td><input data-k="registerNo" value="${esc(r.registerNo)}" readonly>${fl(r)}</td><td><select data-k="model">${opts(MOD,r.model||"")}</select></td><td><input data-k="ip" value="${esc(r.ip)}"></td><td><select data-k="status">${opts(RST,r.status||"使用中")}</select></td><td><input data-k="note" value="${esc(r.note)}" title="${esc(r.note)}"></td><td><button class="s sv">存</button> <button class="s d dl">刪</button></td></tr>`;
+const regRow=r=>`<tr data-c="registers" data-id="${esc(r.id)}"${r.status==="停用"?' class="off"':""}><td><input data-k="registerNo" value="${esc(r.registerNo)}" readonly>${fl(r)}</td><td><select data-k="model">${opts(MOD,r.model||"")}</select>${r.model==="mPOS"?`<input data-k="assetNo" value="${esc(r.assetNo)}" placeholder="資產編號" title="資產編號">`:""}</td><td><input data-k="ip" value="${esc(r.ip)}"></td><td><select data-k="status">${opts(RST,r.status||"使用中")}</select></td><td><input data-k="note" value="${esc(r.note)}" title="${esc(r.note)}"></td><td><button class="s sv">存</button> <button class="s d dl">刪</button></td></tr>`;
 const edcRow=e=>`<tr data-c="edc" data-id="${esc(e.id)}" data-m="${mposOf(e)?1:0}"${e.status==="停用"?' class="off"':""}><td><input data-k="tid" data-ac="${esc(e.acquirer||"中信")}" value="${esc(e.tid)}" title="${esc(edcTip(e))}">${fl(e)}</td><td><select data-k="acquirer" data-ac="${esc(e.acquirer||"中信")}">${opts(["中信","聯信"],e.acquirer||"中信")}</select></td><td><select data-k="kind" data-v="${esc(e.kind||"有線")}">${opts(e.kind==="---"?["有線","無線","---"]:["有線","無線"],e.kind||"有線")}</select><input class="kd" value="---" readonly tabindex="-1"></td><td><select data-k="registerNo">${opts([""].concat(rs.map(r=>r.registerNo)),e.registerNo||"")}</select></td><td><input data-k="purpose" value="${esc(e.purpose)}"></td><td><select data-k="status">${opts(["使用中","停用"],e.status||"使用中")}</select></td><td><button class="s sv">存</button> <button class="s d dl">刪</button></td></tr>`;
 const cg=a=>"<colgroup>"+a.map(w=>w?`<col style="width:${w}px">`:"<col>").join("")+"</colgroup>";
 const grp=(a,f,n)=>{const A=a.filter(x=>x.status!=="停用"),X=a.filter(x=>x.status==="停用");return A.map(f).join("")+(X.length?`<tr class="sep"><td colspan="${n}">已停用（${X.length}）</td></tr>`+X.map(f).join(""):"")};
@@ -418,12 +420,12 @@ if(x.classList.contains("pc")){if(x.dataset.id)pOpen(x.dataset.k,x.dataset.id);r
 if(x.dataset.d)openDay(x.dataset.d)};
 function openMoveOut(id){const t=D.tenants[id];if(!t)return;const eff=PD(t.moveOutDate||t.contractEnd);$("#ad").dataset.k="moveout";$("#ad").dataset.id=id;
 $("#ad").innerHTML=`<b style="font-size:16px">撤櫃日調整</b><p>${esc(t.tenantNo||"")} ${esc(t.name)}<br><span class="pv">合約到期日：${esc(PD(t.contractEnd)||"—")}（預估撤櫃日依此）</span></p>
-<div id="af"><label>撤櫃日<input type="date" id="mdt" value="${esc(eff)}"></label><label>撤櫃時間<input type="time" id="mtm" value="${esc(t.moveOutTime||"")}"></label><label>來源備註<input id="mnt" value="${esc(t.moveOutNote||"")}" placeholder="例如：樓管 Email 12/05 通知"></label>
+<div id="af"><label>撤櫃日<input type="date" id="mdt" value="${esc(eff)}"></label><label>撤櫃時間<input type="text" class="tm" inputmode="numeric" maxlength="5" placeholder="四碼，例 0930" id="mtm" value="${esc(t.moveOutTime||"")}"></label><label>來源備註<input id="mnt" value="${esc(t.moveOutNote||"")}" placeholder="例如：樓管 Email 12/05 通知"></label>
 <label>不列入<span><input type="checkbox" id="msk"${t.moveOutSkip?" checked":""}> 已續約／不撤櫃</span></label></div>
 <div class="bar"><button class="p" id="mos">儲存</button><button class="s" id="mor">恢復預估</button><button class="s" id="mot">開啟專櫃</button><button class="s" id="ax">取消</button></div>`;$("#am").style.display="block"}
 function openPlan(id){const p=id?D.plans[id]:{};$("#ad").dataset.k="plan";$("#ad").dataset.id=id||"";
 $("#ad").innerHTML=`<b style="font-size:16px">${id?"編輯":"新增"}進櫃計畫</b><div id="af"><label>專櫃<input id="pn" list="ptn" value="${esc(p.name||"")}" placeholder="櫃名（可選現有專櫃）"></label>
-<label>安裝日<input type="date" id="pi" value="${esc(PD(p.installDate))}"></label><label>安裝時間<input type="time" id="pit" value="${esc(p.installTime||"")}"></label><label>開幕日<input type="date" id="po" value="${esc(PD(p.openDate))}"></label>
+<label>安裝日<input type="date" id="pi" value="${esc(PD(p.installDate))}"></label><label>安裝時間<input type="text" class="tm" inputmode="numeric" maxlength="5" placeholder="四碼，例 0930" id="pit" value="${esc(p.installTime||"")}"></label><label>開幕日<input type="date" id="po" value="${esc(PD(p.openDate))}"></label>
 <label>設備類型<input id="pe" list="pdl" value="${esc(p.equipment||"")}" placeholder="例如：PP-9635 ×2、EDC"></label><label>備註<input id="pt" value="${esc(p.note||"")}"></label></div>
 <datalist id="ptn">${Object.values(D.tenants).filter(t=>!t.isVirtual).map(t=>`<option value="${esc(t.name)}">${esc(t.tenantNo||"")}</option>`).join("")}</datalist><datalist id="pdl">${["PP-9635","大黑","mPOS","紀念品POS","人工售票","KIOSK","EDC","PP-9635 + EDC"].map(x=>`<option>${x}</option>`).join("")}</datalist>
 <div class="bar"><button class="p" id="pls">儲存</button>${id?'<button class="s d" id="pld">刪除</button>':""}<button class="s" id="ax">取消</button></div>`;$("#am").style.display="block"}
@@ -453,7 +455,7 @@ const head=`<b style="font-size:16px">${!p?"建立撤櫃":p.done?"撤櫃紀錄�
 if(ro){$("#ad").innerHTML=`${head}<p>${esc(t?tLabel(t):p.name+"（專櫃已不存在）")}<br>撤櫃日 ${esc(PD(p.date))} ${esc(p.time||"")}　${p.whole?"整櫃":"部分撤機"}<br>POS：${esc((p.regNos||[]).join("、")||"無")}<br><span class="pv">${esc(p.note||"")}${p.done?`　完成：${esc(p.doneBy||"")} ${esc(p.doneDate||"")}`:""}</span></p><div class="bar">${t?'<button class="s" id="oopen">開啟專櫃</button>':""}<button class="s d" id="odel">刪除紀錄</button><button class="s" id="ax">關閉</button></div>`}
 else{const ts_=Object.values(D.tenants).filter(x=>!x.isVirtual&&x.status!=="虛擬"&&x.status!=="已撤櫃");
 $("#ad").innerHTML=`${head}<div id="af"><label>POS機號<input id="opos" list="oposl" placeholder="輸入機號帶出專櫃"></label><label>專櫃<input id="oten" list="otenl" placeholder="或選擇櫃號／櫃名" value="${esc(t?tLabel(t):"")}"></label>
-<div id="olist"></div><label>撤櫃日<input type="date" id="odate" value="${esc(p?PD(p.date):"")}"></label><label>撤櫃時間<input type="time" id="otime" value="${esc(p&&p.time||"")}"></label><label>來源備註<input id="onote" value="${esc(p&&p.note||"")}" placeholder="例如：樓管 Email 12/05 通知"></label></div>
+<div id="olist"></div><label>撤櫃日<input type="date" id="odate" value="${esc(p?PD(p.date):"")}"></label><label>撤櫃時間<input type="text" class="tm" inputmode="numeric" maxlength="5" placeholder="四碼，例 0930" id="otime" value="${esc(p&&p.time||"")}"></label><label>來源備註<input id="onote" value="${esc(p&&p.note||"")}" placeholder="例如：樓管 Email 12/05 通知"></label></div>
 <datalist id="oposl">${ts_.flatMap(x=>liveRegs(x.id).map(r=>`<option value="${esc(r.registerNo)}">${esc(x.name)}</option>`)).join("")}</datalist><datalist id="otenl">${ts_.map(x=>`<option value="${esc(tLabel(x))}"></option>`).join("")}</datalist>
 <div class="bar"><button class="p" id="osave">儲存</button>${p?'<button class="p" id="odone">完成撤機</button><button class="s d" id="odel">取消此計畫</button><button class="s" id="oopen">開啟專櫃</button>':""}<button class="s" id="ax">關閉</button></div>`;outList()}
 $("#am").style.display="block"}
@@ -484,6 +486,29 @@ if(b.id==="osave"){if(await busy(b,()=>outSave(id))){toast("已儲存撤櫃計�
 else if(b.id==="odone"){const ok=await busy(b,async()=>await outSave(id)&&await outDone(id));if(ok)cl()}
 else if(b.id==="odel"){if(await busy(b,()=>del("plans",id))){toast("已刪除");cl()}}
 else if(b.id==="oopen"){$("#am").style.display="none";openT(D.plans[id].tenantId)}}
+
+// ---------- 時間欄位：輸入四碼自動轉 XX:XX
+const tmOk=v=>v===""||/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+$("#am").addEventListener("input",e=>{const x=e.target;if(!x.classList.contains("tm"))return;const d=x.value.replace(/\D/g,"").slice(0,4);x.value=d.length===4?d.slice(0,2)+":"+d.slice(2):d;x.style.borderColor=d.length===4&&!tmOk(x.value)?"#b91c1c":""});
+$("#am").addEventListener("click",e=>{if(!["pls","mgo","osave","odone"].includes(e.target.id))return;const bad=[...$("#am").querySelectorAll(".tm")].find(x=>!tmOk(x.value));if(bad){e.stopImmediatePropagation();e.preventDefault();alert("時間請輸入四碼 0000～2359，例如 0930");bad.focus()}},true);
+
+// ---------- 報表（僅畫面呈現與排序）
+const RPTS=[{k:"mpos",n:"mPOS 設備清單",
+cols:[["asset","資產編號"],["floor","樓層"],["name","櫃名"],["no","機號"],["ip","IP"],["mc","刷卡商代類"],["ctbc","中信 TID"],["uni","聯信 TID"]],
+rows(){return Object.values(D.registers).filter(r=>r.model==="mPOS"&&(r.status!=="停用"||r.assetNo)).map(r=>{const t=D.tenants[r.tenantId]||{},off=r.status==="停用",es=Object.values(D.edc).filter(e=>e.registerNo===r.registerNo&&(off||e.status!=="停用")),tid=k=>es.filter(e=>String(e.acquirer||"").includes(k)).map(e=>e.tid).join("、");
+return{T:t.id,asset:r.assetNo||"",floor:off||r.status==="備機"?r.status:t.floor||r.floor||"",name:t.name||"",memo:r.note||"",no:r.registerNo,ip:r.ip||"",mc:t.category==="美食"?"美食街":t.category||"",ctbc:tid("中信"),uni:tid("聯")}})},
+head(L){const used=new Set(L.map(x=>x.ip).filter(i=>{const m=/^25\.(\d+)$/.exec(i);return m&&+m[1]>=201&&+m[1]<=240})).size;return`共 ${L.length} 台｜IP 25.201–25.240 保留配置給 Mobile POS（已用 ${used}、未用 ${40-used}）`}}];
+let RP={k:"mpos",s:"ip",dir:1};
+function rptRender(){const R=RPTS.find(x=>x.k===RP.k),L=R.rows().sort((a,b)=>{const x=String(a[RP.s]),y=String(b[RP.s]);if(!x!==!y)return x?-1:1;return x.localeCompare(y,"zh-Hant",{numeric:true})*RP.dir});
+$("#v-report").innerHTML=`<div class="bar">${RPTS.map(x=>`<button class="${x.k===RP.k?"p":"s"}" data-r="${x.k}">${x.n}</button>`).join("")}<b>${R.head(L)}</b></div><table class="rpt"><tr>${R.cols.map(([k,n])=>`<th data-s="${k}">${n}${RP.s===k?(RP.dir>0?" ▲":" ▼"):""}</th>`).join("")}</tr>${L.map(x=>`<tr data-t="${esc(x.T||"")}">${R.cols.map(([k])=>`<td>${esc(x[k])}${k==="name"&&x.memo?` <span class="pv">${esc(x.memo)}</span>`:""}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${R.cols.length}">沒有資料</td></tr>`}</table>`}
+$("#v-report").onclick=e=>{const b=e.target.closest("[data-r],th[data-s],tr[data-t]");if(!b)return;if(b.dataset.r){RP={k:b.dataset.r,s:"ip",dir:1}}else if(b.dataset.s){RP.dir=RP.s===b.dataset.s?-RP.dir:1;RP.s=b.dataset.s}else{if(D.tenants[b.dataset.t])openT(b.dataset.t);return}rptRender()};
+
+// ---------- mPOS 資產編號匯入（依機號比對，只寫資產編號）
+$("#asf").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""}),h=rows.findIndex(r=>r.map(omS).includes("資產編號")&&r.map(omS).includes("機號"));
+if(h<0){alert("找不到「資產編號」與「機號」表頭");return}const H=rows[h].map(omS),ia=H.indexOf("資產編號"),ir=H.indexOf("機號"),ip=H.indexOf("IP"),list=[],miss=[],diff=[];
+rows.slice(h+1).forEach(r=>{const a=omS(r[ia]),no=omS(r[ir]).toUpperCase();if(!a||!no)return;const g=Object.values(D.registers).find(x=>String(x.registerNo).toUpperCase()===no&&x.model==="mPOS");if(!g){miss.push(no);return}list.push({c:"registers",id:g.id,t:"merge",data:{assetNo:a}});if(ip>=0&&omS(r[ip])&&omS(r[ip])!==(g.ip||""))diff.push(`${no}：檔案 ${omS(r[ip])}／系統 ${g.ip||"無"}`)});
+if(!confirm(`將寫入 ${list.length} 台 mPOS 的資產編號。\n系統查無此 mPOS：${miss.length?miss.join("、"):"無"}\nIP 不一致（不修改）：${diff.length?"\n"+diff.join("\n"):"無"}\n確定？`)||!list.length)return;
+const by=$("#op").value;await commitLogged(list,{act:"asset-no",upd:"資產編號匯入："+by,logBy:by});list.forEach(o=>Object.assign(D.registers[o.id],o.data));toast(`已寫入 ${list.length} 筆資產編號`)}catch(x){alert("匯入失敗："+x.message)}};
 
 // ---------- 匯入紀錄檔（Excel）
 let LASTREP=null;

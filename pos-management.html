@@ -6,7 +6,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>POS設備管理系統 v3.5.0 — Taipei 101</title>
+<title>POS設備管理系統 v3.6.0 — Taipei 101</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -437,6 +437,7 @@ textarea.pos-control { resize: vertical; font-family: var(--font); }
   .sidebar { width: 180px; min-width: 180px; }
 }
 #config-warning{display:none !important}
+#pos-tbody button:not([onclick^="openTopoModal"]), [onclick="openModal('pos')"] { display:none !important }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
@@ -499,7 +500,7 @@ textarea.pos-control { resize: vertical; font-family: var(--font); }
   <div class="nav-item active" onclick="showPage('dashboard')">
     <span class="nav-icon">📊</span> 儀表板
   </div>
-  <div class="nav-item" style="display:none" onclick="showPage('pos')">
+  <div class="nav-item" onclick="showPage('pos')">
     <span class="nav-icon">🖥️</span> POS收銀機
   </div>
   <div class="nav-item" onclick="showPage('edchw')">
@@ -530,7 +531,7 @@ textarea.pos-control { resize: vertical; font-family: var(--font); }
       <div class="dot" id="fb-dot"></div>
       <span id="fb-status-txt">Firebase 未連線</span>
     </div>
-    <div style="margin-top:6px;font-size:10px;color:#666;">v3.5.0 · 模擬系統</div>
+    <div style="margin-top:6px;font-size:10px;color:#666;">v3.6.0 · 模擬系統</div>
   </div>
 </nav>
 
@@ -719,7 +720,8 @@ textarea.pos-control { resize: vertical; font-family: var(--font); }
     <!-- ─ PERIPHERAL ─ -->
     <div class="page" id="page-peripheral">
       <div class="filter-bar">
-        <input class="form-control" id="peri-search" placeholder="搜尋資產編號、品牌、型號、S/N…" oninput="renderPeri()">
+        <button class="btn btn-primary" onclick="syncMpos()">由專櫃資料建立 mPOS</button>
+          <input class="form-control" id="peri-search" placeholder="搜尋資產編號、品牌、型號、S/N…" oninput="renderPeri()">
         <select class="form-control" id="peri-type-filter" onchange="renderPeri()">
           <option value="">全部類型</option>
           <option>POS主機</option><option>mPOS</option><option>發票機</option><option>UPS</option>
@@ -2120,7 +2122,38 @@ function setFBStatus(ok, err) {
 }
 
 // ── Data Layer ──
+// ── 專櫃正式資料（tp_*）：本頁只讀不寫 ──
+const tpCache = {};
+async function tpRead(name) {
+  const c = tpCache[name];
+  if (c && Date.now() - c.at < 60000) return c.list;
+  const snap = await db.collection('tp_' + name).get();
+  const list = snap.docs.map(x => ({ ...x.data(), id: x.id }));
+  tpCache[name] = { at: Date.now(), list };
+  return list;
+}
+const toFloor = f => { const s = String(f || '').replace(/F$/i, ''); return /^\d$/.test(s) ? '0' + s : s; };
+const POS_STATUS = { '使用中': '啟用', '虛擬（系統）': '虛擬' };
+
+async function fromTenant(type) {
+  const tenants = Object.fromEntries((await tpRead('tenants')).map(t => [t.id, t]));
+  if (type === 'pos') return (await tpRead('registers')).map(r => {
+    const t = tenants[r.tenantId] || {};
+    return { id: r.id, machine_no: r.registerNo, model: r.model, floor: toFloor(r.floor || t.floor),
+      booth_no: t.tenantNo || '', booth_name: t.name || '', ip_addr: r.ip || '', pos_type: t.phone || '',
+      status: POS_STATUS[r.status] || r.status || '', remark: r.note || '' };
+  }).sort((a, b) => String(a.machine_no).localeCompare(String(b.machine_no)));
+  return (await tpRead('edc')).map(e => ({ id: e.id, pos_machine_no: e.registerNo || '', tid: e.tid,
+    special_purpose: e.purpose || '', status: e.status || '' }));
+}
+const isTenantType = type => type === 'pos' || type === 'edc';
+const denyTenantWrite = type => { if (isTenantType(type)) throw new Error('POS／TID 資料請到「專櫃資料」維護'); };
+
 async function getData(type) {
+  if (isTenantType(type)) {
+    try { return await fromTenant(type); }
+    catch (e) { console.error(e); showToast('讀取專櫃資料失敗（' + (e.code || e.message) + '）', 'error'); return []; }
+  }
   if (useFirebase && db) {
     try {
       // 不用 orderBy 查詢：orderBy 會自動排除缺少該欄位的文件
@@ -2149,6 +2182,7 @@ function cloudError(e) {
 }
 
 async function addData(type, record) {
+  denyTenantWrite(type);
   if (useFirebase && db) {
     try {
       const ref = await addDoc(collection(db, COLLECTIONS[type]), { ...record, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -2159,6 +2193,7 @@ async function addData(type, record) {
 }
 
 async function updateData(type, id, updates) {
+  denyTenantWrite(type);
   if (useFirebase && db) {
     try { await updateDoc(doc(db, COLLECTIONS[type], id), { ...updates, updatedAt: serverTimestamp() }); return; }
     catch (e) { throw cloudError(e); }
@@ -2167,12 +2202,36 @@ async function updateData(type, id, updates) {
 }
 
 async function deleteData(type, id) {
+  denyTenantWrite(type);
   if (useFirebase && db) {
     try { await deleteDoc(doc(db, COLLECTIONS[type], id)); return; }
     catch (e) { throw cloudError(e); }
   }
   lsDelete(LOCAL_KEYS[type], id);
 }
+
+window.syncMpos = async function() {
+  try {
+    delete tpCache.registers;
+    const regs = (await tpRead('registers')).filter(r => r.model === 'mPOS' && r.assetNo);
+    const have = new Set((await getData('peri')).map(r => String(r.asset_no)));
+    const add = [];
+    regs.forEach(r => {
+      const no = String(r.assetNo).trim();
+      if (!no || have.has(no)) return;
+      have.add(no);
+      add.push({ asset_no: no, dev_type: 'mPOS', model_no: 'X990', location: r.registerNo || '',
+        status: r.status === '使用中' ? '使用中' : '庫存' });
+    });
+    if (!add.length) return showToast('沒有需要新增的 mPOS 資產', 'info');
+    const used = add.filter(a => a.status === '使用中').length;
+    if (!confirm(`將新增 ${add.length} 台 mPOS（使用中 ${used}、庫存 ${add.length - used}），確定？`)) return;
+    for (const a of add) await addData('peri', a);
+    await addLog({ entity_type: 'PERI', entity_key: '批次', action: 'CREATE', reason: `由專櫃資料建立 mPOS ${add.length} 台` });
+    showToast(`已新增 ${add.length} 台`, 'success');
+    renderPeri();
+  } catch (e) { showToast('建立失敗：' + e.message, 'error'); }
+};
 
 // 僅存本機時的提示文字
 const localNote = () => useFirebase ? '' : '（僅存本機，未同步雲端）';
@@ -2186,6 +2245,45 @@ async function addLog(entry) {
 // ── Page Navigation ──
 // ══════════════════════════════════════════
 //  密碼驗證（SHA-256 雜湊，Web Crypto API）
+window.showPage = function(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+
+  const titles = {
+    dashboard: ['儀表板', '設備總覽'],
+    pos: ['POS收銀機', '主檔管理'],
+    edc: ['POS-EDC關聯', '主檔管理'],
+    peripheral: ['POS硬體設備', '硬體主檔'],
+    edchw: ['EDC刷卡機', '主檔管理'],
+    loan: ['借用清冊', '外借中設備'],
+    log: ['異動歷程紀錄', '全部異動'],
+    config: ['系統設定', 'Firebase & 示範資料']
+  };
+  const [t, s] = titles[name] || ['', ''];
+  document.getElementById('topbar-title').textContent = t;
+  document.getElementById('topbar-sub').textContent = s ? `/ ${s}` : '';
+
+  if (name === 'dashboard') refreshDashboard();
+  else if (name === 'pos') {
+    // 每次切換進入時重置篩選器，確保預設顯示全部
+    const s = document.getElementById('pos-search');
+    const f = document.getElementById('pos-floor-filter');
+    const st = document.getElementById('pos-status-filter');
+    if (s) s.value = '';
+    if (f) f.value = '';
+    if (st) st.value = '';
+    renderPOS();
+  }
+  else if (name === 'edc') renderEDC();
+  else if (name === 'peripheral') renderPeri();
+  else if (name === 'edchw') renderEDCHW();
+  else if (name === 'loan') renderLoan();
+  else if (name === 'log') renderLog();
+  else if (name === 'config') loadConfigFields();
+};
+
 window.doLogin = async function() {
   const email = document.getElementById('login-email').value.trim().toLowerCase();
   const pwd = document.getElementById('login-password').value;

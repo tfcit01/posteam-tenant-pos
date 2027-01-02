@@ -1,0 +1,3801 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>POS設備管理系統 v3.5.0 — Taipei 101</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy:     #1E2D40;
+  --navy-mid: #2C3E52;
+  --navy-lt:  #3D5166;
+  --amber:    #E8A020;
+  --amber-lt: #F4C060;
+  --bg:       #F5F6F8;
+  --surface:  #FFFFFF;
+  --border:   #DDE1E7;
+  --text-pri: #1A1F2E;
+  --text-sec: #5A6478;
+  --text-muted: #9AA3B2;
+  --success:  #2E8B57;
+  --warning:  #C07010;
+  --danger:   #B03030;
+  --info:     #2060A8;
+  --sidebar-w: 220px;
+  --font: 'Noto Sans TC', sans-serif;
+}
+
+html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text-pri); font-size: 14px; line-height: 1.6; }
+
+/* ── Layout ── */
+.layout { display: flex; height: 100vh; overflow: hidden; }
+
+/* ── Sidebar ── */
+.sidebar {
+  width: var(--sidebar-w); min-width: var(--sidebar-w);
+  background: var(--navy);
+  display: flex; flex-direction: column;
+  overflow-y: auto;
+}
+
+.sidebar-brand {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid var(--navy-lt);
+}
+.sidebar-brand .brand-name {
+  font-size: 15px; font-weight: 700; color: #fff;
+  letter-spacing: 0.04em;
+}
+.sidebar-brand .brand-sub {
+  font-size: 11px; color: var(--text-muted); margin-top: 2px;
+  letter-spacing: 0.05em;
+}
+
+.sidebar-section-label {
+  padding: 18px 18px 6px;
+  font-size: 10px; font-weight: 500; color: var(--text-muted);
+  letter-spacing: 0.1em; text-transform: uppercase;
+}
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 18px; cursor: pointer;
+  font-size: 13px; color: rgba(255,255,255,0.7);
+  border-left: 3px solid transparent;
+  transition: all 0.15s;
+  user-select: none;
+}
+.nav-item:hover { background: var(--navy-mid); color: #fff; }
+.nav-item.active { background: var(--navy-mid); color: #fff; border-left-color: var(--amber); }
+.nav-item .nav-icon { width: 18px; text-align: center; font-size: 15px; flex-shrink: 0; }
+.nav-item .nav-badge {
+  margin-left: auto; background: var(--amber); color: #fff;
+  font-size: 10px; font-weight: 700;
+  padding: 1px 6px; border-radius: 10px;
+}
+
+.sidebar-footer {
+  margin-top: auto; padding: 14px 18px;
+  border-top: 1px solid var(--navy-lt);
+  font-size: 11px; color: var(--text-muted);
+}
+.firebase-status {
+  display: flex; align-items: center; gap: 6px;
+}
+.dot { width: 6px; height: 6px; border-radius: 50%; background: #888; flex-shrink: 0; }
+.dot.connected { background: #4CAF50; }
+.dot.error { background: #ef5350; }
+
+/* ── Main Content ── */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+.topbar {
+  height: 52px; background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 24px;
+  gap: 12px; flex-shrink: 0;
+}
+.topbar-title { font-size: 16px; font-weight: 500; color: var(--text-pri); }
+.topbar-sub { font-size: 12px; color: var(--text-muted); margin-left: 4px; }
+.topbar-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+.content { flex: 1; overflow-y: auto; padding: 24px; }
+
+/* ── Cards ── */
+.card {
+  background: var(--surface); border-radius: 10px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.card-header {
+  padding: 14px 20px 12px;
+  display: flex; align-items: center; gap: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.card-title { font-size: 14px; font-weight: 500; color: var(--text-pri); }
+.card-actions { margin-left: auto; display: flex; gap: 8px; }
+.card-body { padding: 16px 20px; }
+
+/* ── Stat Cards ── */
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 18px;
+}
+.stat-label { font-size: 11px; color: var(--text-muted); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.stat-value { font-size: 28px; font-weight: 700; color: var(--text-pri); margin-top: 4px; line-height: 1; }
+.stat-sub { font-size: 11px; color: var(--text-muted); margin-top: 5px; }
+.stat-card.accent-amber .stat-value { color: var(--amber); }
+.stat-card.accent-success .stat-value { color: var(--success); }
+.stat-card.accent-danger .stat-value { color: var(--danger); }
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 14px; border-radius: 6px; font-size: 13px;
+  font-family: var(--font); font-weight: 500;
+  cursor: pointer; border: none; transition: all 0.15s;
+  white-space: nowrap;
+}
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: var(--navy-mid); }
+.btn-amber { background: var(--amber); color: #fff; }
+.btn-amber:hover { background: var(--amber-lt); color: var(--text-pri); }
+.btn-outline {
+  background: transparent; color: var(--text-sec);
+  border: 1px solid var(--border);
+}
+.btn-outline:hover { background: var(--bg); border-color: #bbb; }
+.btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 5px; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { opacity: 0.85; }
+.btn-success { background: var(--success); color: #fff; }
+
+/* ── Table ── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead { background: #F8F9FB; }
+th { padding: 9px 14px; text-align: left; font-size: 11px; font-weight: 500; color: var(--text-muted); letter-spacing: 0.05em; text-transform: uppercase; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid #F0F2F5; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #FAFBFC; }
+
+/* ── Badges / Status ── */
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 20px;
+  font-size: 11px; font-weight: 500; white-space: nowrap;
+}
+.badge-active    { background: #E6F4EC; color: #1A6638; }
+.badge-enabled   { background: #D4EDDA; color: #155724; font-weight:600; }
+.badge-disabled-red { background: #F8D7DA; color: #721C24; font-weight:600; }
+.badge-stock     { background: #E8F0FC; color: #1A45A0; }
+.badge-repair    { background: #FFF3E0; color: #8C4A00; }
+.badge-retire    { background: #FCE8E8; color: #902020; }
+.badge-standby   { background: #F0ECF8; color: #5A2E90; }
+.badge-transfer  { background: #E0F4F8; color: #0A5A70; }
+.badge-disabled  { background: #F0F0F0; color: #666; }
+.badge-pending   { background: #FFF8E6; color: #7A5000; }
+
+/* ── Form ── */
+.form-grid { display: grid; gap: 14px; }
+.form-grid-2 { grid-template-columns: 1fr 1fr; }
+.form-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-label { font-size: 12px; font-weight: 500; color: var(--text-sec); }
+.form-label.required::after { content: ' *'; color: var(--danger); }
+.form-control {
+  padding: 8px 11px; border: 1px solid var(--border); border-radius: 6px;
+  font-size: 13px; font-family: var(--font); color: var(--text-pri);
+  background: var(--surface); transition: border 0.15s;
+  outline: none;
+}
+.form-control:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(30,45,64,0.08); }
+.form-control::placeholder { color: var(--text-muted); }
+select.form-control { cursor: pointer; }
+textarea.form-control { resize: vertical; min-height: 72px; }
+.form-hint { font-size: 11px; color: var(--text-muted); }
+.form-section-title { font-size: 12px; font-weight: 700; color: var(--text-sec); letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 4px; grid-column: 1/-1; }
+
+/* ── Modal ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(10,15,25,0.45);
+  display: none; align-items: center; justify-content: center;
+  z-index: 1000; padding: 20px;
+}
+.modal-overlay.show { display: flex; }
+.modal {
+  background: var(--surface); border-radius: 12px;
+  width: 100%; max-width: 680px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+.modal-lg { max-width: 860px; }
+.modal-header {
+  padding: 18px 22px 14px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+}
+.modal-title { font-size: 15px; font-weight: 700; color: var(--text-pri); }
+.modal-close {
+  margin-left: auto; background: none; border: none;
+  cursor: pointer; font-size: 20px; color: var(--text-muted);
+  line-height: 1; padding: 2px 6px; border-radius: 4px;
+}
+.modal-close:hover { background: var(--bg); color: var(--text-pri); }
+.modal-body { padding: 20px 22px; }
+.modal-footer {
+  padding: 14px 22px; border-top: 1px solid var(--border);
+  display: flex; gap: 8px; justify-content: flex-end;
+}
+
+/* ── 拓樸圖 ── */
+.topo-wrap { position:relative; width:100%; height:500px; }
+.topo-node {
+  position:absolute; display:flex; flex-direction:column; align-items:center;
+  gap:5px; cursor:pointer; transition:transform .15s; user-select:none;
+}
+.topo-node:hover { transform:scale(1.07); }
+.topo-card {
+  background:#fff; border-radius:12px; padding:10px 14px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.12); text-align:center;
+  border:2px solid transparent; min-width:76px;
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+}
+.topo-card.s-on   { border-color:#27AE60; }
+.topo-card.s-err  { border-color:#E74C3C; }
+.topo-card.s-rep  { border-color:#E67E22; }
+.topo-card.s-none { border-color:#C8CDD2; background:#F8F9FB; }
+.topo-icon       { font-size:26px; line-height:1; }
+.topo-icon.s-on  { color:#27AE60; }
+.topo-icon.s-err { color:#E74C3C; }
+.topo-icon.s-rep { color:#E67E22; }
+.topo-icon.s-none{ color:#BDC3C7; }
+.topo-name  { font-size:11px; font-weight:600; color:#445; }
+.topo-sub   { font-size:10px; color:#889; max-width:82px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.topo-node.center .topo-card { min-width:118px; padding:14px 16px; border-radius:14px; box-shadow:0 4px 16px rgba(0,0,0,.18); }
+.topo-node.center .topo-icon { font-size:38px; }
+.topo-node.center .topo-name { font-size:14px; }
+.topo-detail {
+  position:absolute; right:12px; top:12px; width:210px; background:#fff;
+  border-radius:10px; padding:12px; box-shadow:0 4px 16px rgba(0,0,0,.16);
+  font-size:12px; display:none; z-index:20;
+}
+.topo-detail.show { display:block; }
+.topo-detail h4 { font-size:13px; font-weight:700; margin:0 0 8px; color:var(--text-pri); }
+.topo-dr  { display:flex; gap:6px; margin-bottom:4px; }
+.topo-dk  { color:#889; flex-shrink:0; min-width:54px; }
+.topo-dv  { color:#223; font-weight:500; word-break:break-all; }
+.topo-legend { position:absolute; left:12px; bottom:10px; display:flex; gap:10px; }
+.topo-li { display:flex; align-items:center; gap:4px; font-size:11px; color:#667; }
+.topo-dot { width:10px; height:10px; border-radius:50%; }
+
+/* ── 全域數字標籤（機號/TID/MID/IP/資產編號等） ── */
+.num-chip {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  background: #FFF9D6;
+  color: var(--text-pri);
+  padding: 2px 8px;
+  border-radius: 5px;
+  display: inline-block;
+  white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+
+/* ── POS-EDC 關聯表格：統一字體、粗體表頭、排序支援 ── */
+.edc-table { font-size: 14px; }
+.edc-table th {
+  padding: 8px 10px;
+  font-size: 13px; font-weight: 700;
+  color: var(--text-pri);
+  cursor: pointer; user-select: none;
+  white-space: nowrap;
+}
+.edc-table th:last-child { cursor: default; }
+.edc-table th .sort-arrow {
+  display: inline-block; margin-left: 4px;
+  font-size: 11px; color: var(--text-muted);
+  transition: opacity 0.15s;
+}
+.edc-table th.sort-asc .sort-arrow,
+.edc-table th.sort-desc .sort-arrow { color: var(--navy); }
+.edc-table td { padding: 8px 10px; font-size: 14px; vertical-align: middle; }
+.edc-table .th-sub {
+  font-size: 10px; font-weight: 400;
+  color: var(--text-muted); letter-spacing: 0;
+  text-transform: none; display: block; margin-top: 1px;
+}
+.edc-table .tid-chip {
+  font-family: "Courier New", Courier, monospace;
+  font-size: 13px; font-weight: 600;
+  background: #FFF9D6; padding: 2px 8px;
+  border-radius: 5px; display: inline-block;
+  color: var(--text-pri); white-space: nowrap;
+  letter-spacing: 0.03em;
+}
+.edc-table .status-date { white-space: nowrap; }
+.modal-body-pos { padding: 14px 18px 10px; }
+.pos-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px 14px;
+}
+.pos-section-label {
+  grid-column: 1/-1;
+  font-size: 11px; font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  margin-top: 2px;
+}
+.pos-label {
+  display: block;
+  font-size: 13px; font-weight: 500; color: var(--text-sec);
+  margin-bottom: 3px;
+}
+.pos-label.required::after { content: ' *'; color: var(--danger); }
+.pos-control {
+  width: 100%;
+  padding: 6px 9px;
+  border: 1px solid var(--border); border-radius: 6px;
+  font-size: 14px; font-family: var(--font); color: var(--text-pri);
+  background: var(--surface);
+  outline: none; transition: border 0.15s;
+}
+.pos-control:focus { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(30,45,64,0.08); }
+.pos-control::placeholder { color: var(--text-muted); }
+select.pos-control { cursor: pointer; }
+textarea.pos-control { resize: vertical; font-family: var(--font); }
+.pos-readonly-value {
+  padding: 6px 9px;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: #F8F9FB;
+  font-size: 14px; color: var(--text-pri);
+  min-height: 17px;
+}
+
+/* ── Filter bar ── */
+.filter-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.filter-bar .form-control { padding: 6px 10px; font-size: 13px; }
+.filter-bar input { min-width: 200px; }
+.filter-bar select { min-width: 120px; }
+
+/* ── Empty state ── */
+.empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
+.empty-state .empty-icon { font-size: 40px; margin-bottom: 10px; }
+.empty-state p { font-size: 13px; }
+
+/* ── Toast ── */
+.toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+.toast {
+  padding: 11px 16px; border-radius: 8px; font-size: 13px;
+  min-width: 220px; max-width: 360px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+  display: flex; align-items: center; gap: 8px;
+  animation: toastIn 0.2s ease;
+}
+@keyframes toastIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+.toast.success { background: #2E8B57; color: #fff; }
+.toast.error { background: #B03030; color: #fff; }
+.toast.info { background: var(--navy); color: #fff; }
+
+/* ── Log table ── */
+.log-diff { font-size: 11px; }
+.log-diff .diff-before { color: var(--danger); text-decoration: line-through; }
+.log-diff .diff-after { color: var(--success); }
+
+/* ── Detail panel ── */
+.detail-row { display: flex; gap: 0; border-bottom: 1px solid #F0F2F5; padding: 7px 0; }
+.detail-row:last-child { border-bottom: none; }
+.detail-label { width: 130px; font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
+.detail-value { font-size: 13px; color: var(--text-pri); }
+
+/* ── Tab ── */
+.tabs { display: flex; gap: 0; border-bottom: 2px solid var(--border); margin-bottom: 16px; }
+.tab-item {
+  padding: 8px 18px; font-size: 13px; font-weight: 500; cursor: pointer;
+  color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -2px;
+  transition: all 0.15s;
+}
+.tab-item:hover { color: var(--text-pri); }
+.tab-item.active { color: var(--navy); border-bottom-color: var(--navy); }
+
+/* ── Section page ── */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── Config banner ── */
+.config-banner {
+  background: #FFF8E6; border: 1px solid #F0C040;
+  border-radius: 8px; padding: 12px 16px;
+  font-size: 13px; color: #7A5000;
+  margin-bottom: 20px; display: flex; align-items: flex-start; gap: 10px;
+}
+.config-banner code {
+  background: rgba(0,0,0,0.08); padding: 1px 5px; border-radius: 3px;
+  font-family: monospace; font-size: 12px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .stats-grid { grid-template-columns: repeat(2,1fr); }
+  .form-grid-3 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .form-grid-2 { grid-template-columns: 1fr; }
+  .sidebar { width: 180px; min-width: 180px; }
+}
+#config-warning{display:none !important}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<!-- ── 登入遮罩 ── -->
+<div id="login-overlay" style="
+  position:fixed;inset:0;z-index:9999;
+  background:linear-gradient(135deg,#1E2D40 0%,#2C4A6E 100%);
+  display:flex;align-items:center;justify-content:center;
+">
+  <div style="
+    background:#fff;border-radius:16px;padding:40px 48px;
+    width:360px;box-shadow:0 20px 60px rgba(0,0,0,0.35);text-align:center
+  ">
+    <div style="font-size:36px;margin-bottom:8px">🏢</div>
+    <div style="font-size:18px;font-weight:700;color:#1E2D40;margin-bottom:4px">POS 設備管理系統</div>
+    <div style="font-size:12px;color:#888;margin-bottom:28px">TAIPEI 101 · IT 部門</div>
+
+    <div id="login-error" style="
+      display:none;background:#FEE;border:1px solid #E74C3C;
+      border-radius:6px;padding:8px 12px;margin-bottom:16px;
+      font-size:12px;color:#C0392B
+    ">密碼錯誤，請再試一次</div>
+
+    <div style="text-align:left;margin-bottom:16px">
+      <label style="font-size:12px;font-weight:600;color:#445;display:block;margin-bottom:6px">登入密碼</label>
+      <input type="email" id="login-email" placeholder="Email" autocomplete="username" style="width:100%;box-sizing:border-box;padding:10px 12px;margin-bottom:10px;border:1px solid #ccc;border-radius:8px">
+      <input type="password" id="login-password" maxlength="64"
+        placeholder="請輸入密碼"
+        style="width:100%;box-sizing:border-box;padding:10px 14px;border:1.5px solid #D0D3D8;
+               border-radius:8px;font-size:14px;outline:none;font-family:inherit"
+        onkeydown="if(event.key==='Enter')doLogin()"
+        onfocus="this.style.borderColor='#1E2D40'"
+        onblur="this.style.borderColor='#D0D3D8'">
+    </div>
+
+    <button onclick="doLogin()" style="
+      width:100%;padding:11px;background:#1E2D40;color:#fff;
+      border:none;border-radius:8px;font-size:14px;font-weight:600;
+      cursor:pointer;font-family:inherit;letter-spacing:.03em
+    " onmouseover="this.style.background='#2C4A6E'"
+       onmouseout="this.style.background='#1E2D40'">登入</button>
+
+    <div id="login-setup-hint" style="margin-top:16px;font-size:11px;color:#aaa"></div>
+  </div>
+</div>
+<div class="layout">
+
+<!-- ══ SIDEBAR ══ -->
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-name">POS 設備管理</div>
+    <div class="brand-sub">TAIPEI 101 · IT部門</div>
+  </div>
+
+  <a href="tenant-pos.html" class="nav-item" style="text-decoration:none"><span class="nav-icon">⇄</span> 專櫃資料</a>
+  <div class="sidebar-section-label">主要功能</div>
+
+  <div class="nav-item active" onclick="showPage('dashboard')">
+    <span class="nav-icon">📊</span> 儀表板
+  </div>
+  <div class="nav-item" style="display:none" onclick="showPage('pos')">
+    <span class="nav-icon">🖥️</span> POS收銀機
+  </div>
+  <div class="nav-item" onclick="showPage('edchw')">
+    <span class="nav-icon">💳</span> EDC刷卡機
+  </div>
+  <div class="nav-item" style="display:none" onclick="showPage('edc')">
+    <span class="nav-icon">🔗</span> POS-EDC關聯
+  </div>
+  <div class="nav-item" onclick="showPage('peripheral')">
+    <span class="nav-icon">🔌</span> POS硬體設備
+  </div>
+  <div class="nav-item" onclick="showPage('loan')">
+    <span class="nav-icon">📤</span> 借用清冊
+  </div>
+
+  <div class="sidebar-section-label">管理</div>
+
+  <div class="nav-item" onclick="showPage('log')">
+    <span class="nav-icon">📋</span> 異動歷程紀錄
+    <span class="nav-badge" id="log-badge">0</span>
+  </div>
+  <div class="nav-item" style="display:none" onclick="showPage('config')">
+    <span class="nav-icon">⚙️</span> Firebase 設定
+  </div>
+
+  <div class="sidebar-footer">
+    <div class="firebase-status">
+      <div class="dot" id="fb-dot"></div>
+      <span id="fb-status-txt">Firebase 未連線</span>
+    </div>
+    <div style="margin-top:6px;font-size:10px;color:#666;">v3.5.0 · 模擬系統</div>
+  </div>
+</nav>
+
+<!-- ══ MAIN ══ -->
+<div class="main">
+  <div class="topbar">
+    <div id="topbar-title" class="topbar-title">儀表板</div>
+    <div id="topbar-sub" class="topbar-sub"></div>
+    <div class="topbar-actions" id="topbar-actions" style="display:flex;align-items:center;gap:8px;margin-left:auto">
+      
+      <button class="btn btn-outline btn-sm" onclick="doLogout()" style="font-size:12px;color:var(--danger)">登出</button>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- ─ DASHBOARD ─ -->
+    <div class="page active" id="page-dashboard">
+      <div id="config-warning" class="config-banner" style="display:none">
+        ⚠️ Firebase 尚未設定。請前往 <strong>Firebase 設定</strong> 頁面輸入您的專案設定，資料才能正常讀寫。<br>
+        設定完成前，系統將使用 <code>LocalStorage</span> 暫存示範資料。
+      </div>
+
+      <!-- 統計數字列 -->
+      <div class="stats-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px">
+        <div class="stat-card">
+          <div class="stat-label">POS收銀機</div>
+          <div class="stat-value" id="stat-pos">—</div>
+          <div class="stat-sub">台設備</div>
+        </div>
+        <div class="stat-card accent-success">
+          <div class="stat-label">POS 啟用中</div>
+          <div class="stat-value" id="stat-active">—</div>
+          <div class="stat-sub">正常運作</div>
+        </div>
+        <div class="stat-card accent-amber">
+          <div class="stat-label">EDC 刷卡機</div>
+          <div class="stat-value" id="stat-edc">—</div>
+          <div class="stat-sub">筆關聯設定</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">硬體設備</div>
+          <div class="stat-value" id="stat-peri">—</div>
+          <div class="stat-sub">件設備</div>
+        </div>
+        <div class="stat-card accent-danger">
+          <div class="stat-label">需關注</div>
+          <div class="stat-value" id="stat-issue">—</div>
+          <div class="stat-sub">EDC＋硬體：維修中/待報廢/遺失</div>
+        </div>
+      </div>
+
+      <!-- 硬體設備使用狀況 -->
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:0">
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="card">
+            <div class="card-header">
+              <span>🔌</span>
+              <span class="card-title">硬體設備使用狀況</span>
+            </div>
+            <div class="card-body" id="dashboard-peri-stats" style="padding:14px 20px">
+              <div class="empty-state"><div class="empty-icon">📭</div><p>尚無資料</p></div>
+            </div>
+          </div>
+
+          <!-- 台北101設備分佈 -->
+          <div class="card">
+            <div class="card-header">
+              <span>🏢</span>
+              <span class="card-title">台北101 設備分佈</span>
+              <span class="card-actions" style="font-size:11px;color:var(--text-muted)">使用中 POS 數量</span>
+            </div>
+            <div class="card-body" style="padding:16px 20px">
+              <div id="dashboard-building-map"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 最近異動紀錄（右側固定 1/3） -->
+        <div class="card" style="min-width:0">
+          <div class="card-header">
+            <span>🕐</span>
+            <span class="card-title">最近異動紀錄</span>
+          </div>
+          <div class="card-body" style="padding:0">
+            <div id="dashboard-recent-logs">
+              <div class="empty-state"><div class="empty-icon">📋</div><p>尚無異動紀錄</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ POS ─ -->
+    <div class="page" id="page-pos">
+      <div class="filter-bar">
+        <input class="form-control" id="pos-search" placeholder="搜尋機號、櫃號、IP…" oninput="renderPOS()">
+        <select class="form-control" id="pos-floor-filter" onchange="renderPOS()">
+          <option value="">全部樓層</option>
+          <option>B2</option><option>B1</option>
+          <option>01</option><option>02</option><option>03</option>
+          <option>04</option><option>05</option><option>06</option>
+          <option>35</option><option>85</option><option>86</option>
+          <option>88</option><option>89</option><option>91</option>
+          <option>Office</option><option>觀景台</option>
+        </select>
+        <select class="form-control" id="pos-status-filter" onchange="renderPOS()">
+          <option value="" selected>全部狀態</option>
+          <option value="啟用">啟用</option>
+          <option value="停用">停用</option>
+          <option value="虛擬">虛擬</option>
+          <option value="EC虛擬">EC虛擬</option>
+        </select>
+        <button class="btn btn-primary" onclick="openModal('pos')">＋ 新增POS</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span>🖥️</span>
+          <span class="card-title">POS收銀機主檔</span>
+          <span class="card-actions">
+            <span id="pos-count" style="font-size:12px;color:var(--text-muted)">載入中…</span>
+          </span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>機號</th><th>機型</th><th>樓層</th><th>櫃號</th><th>櫃名</th>
+                <th>IP位址</th><th>POS狀態</th><th>統收</th><th>起始日期</th><th>終止日期</th><th>拓樸圖</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="pos-tbody">
+              <tr><td colspan="10"><div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ EDC ─ -->
+    <div class="page" id="page-edc">
+      <div class="filter-bar">
+        <input class="form-control" id="edc-search" placeholder="搜尋POS機號、關聯TID…" oninput="renderEDC()">
+        <select class="form-control" id="edc-status-filter" onchange="renderEDC()">
+          <option value="" selected>全部狀態</option>
+          <option value="啟用">啟用</option>
+          <option value="停用">停用</option>
+        </select>
+        <button class="btn btn-primary" onclick="openModal('edc')">＋ 新增EDC關聯</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span>🔗</span>
+          <span class="card-title">POS-EDC關聯主檔</span>
+          <span class="card-actions">
+            <span id="edc-count" style="font-size:12px;color:var(--text-muted)"></span>
+            <button class="btn btn-outline btn-sm" style="margin-left:10px" onclick="openEDCLogModal()">📋 異動紀錄</button>
+          </span>
+        </div>
+        <div class="table-wrap">
+          <table class="edc-table" id="edc-table">
+            <thead>
+              <tr>
+                <th data-key="pos_machine_no" onclick="sortEDCTable('pos_machine_no')">POS機號<span class="sort-arrow">⇅</span></th>
+                <th data-key="booth_name" onclick="sortEDCTable('booth_name')">櫃名<span class="sort-arrow">⇅</span></th>
+                <th data-key="tid" onclick="sortEDCTable('tid')">TID<span class="sort-arrow">⇅</span></th>
+                <th>紅利</th>
+                <th>分期</th>
+                <th>銀聯</th>
+                <th>AE</th>
+                <th data-key="start_date" onclick="sortEDCTable('start_date')">起始日期<span class="sort-arrow">⇅</span></th>
+                <th data-key="end_date" onclick="sortEDCTable('end_date')">終止日期<span class="sort-arrow">⇅</span></th>
+                <th data-key="status" onclick="sortEDCTable('status')">狀態<span class="sort-arrow">⇅</span></th>
+                <th data-key="status_change_date" onclick="sortEDCTable('status_change_date')">最後狀態日期<span class="sort-arrow">⇅</span></th>
+                <th data-key="special_purpose" onclick="sortEDCTable('special_purpose')">特殊用途<span class="sort-arrow">⇅</span></th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="edc-tbody">
+              <tr><td colspan="13"><div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ PERIPHERAL ─ -->
+    <div class="page" id="page-peripheral">
+      <div class="filter-bar">
+        <input class="form-control" id="peri-search" placeholder="搜尋資產編號、品牌、型號、S/N…" oninput="renderPeri()">
+        <select class="form-control" id="peri-type-filter" onchange="renderPeri()">
+          <option value="">全部類型</option>
+          <option>POS主機</option><option>mPOS</option><option>發票機</option><option>UPS</option>
+          <option>感應讀卡機</option><option>掃描器</option><option>悠遊卡機</option><option>WiFi AP</option>
+        </select>
+        <select class="form-control" id="peri-status-filter" onchange="renderPeri()">
+          <option value="" selected>全部狀態</option>
+          <option value="庫存">庫存</option>
+          <option value="使用中">使用中</option>
+          <option value="借出">借出</option>
+          <option value="維修中">維修中</option>
+          <option value="已報廢">已報廢</option>
+        </select>
+        <button class="btn btn-primary" onclick="openModal('peri')">＋ 新增硬體設備</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span>🔌</span>
+          <span class="card-title">POS硬體設備主檔</span>
+          <span class="card-actions"><span id="peri-count" style="font-size:12px;color:var(--text-muted)"></span></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>資產編號</th><th>設備類型</th><th>型號</th><th>S/N</th><th>品牌</th>
+                <th>位置</th><th>設備狀態</th><th>入庫日期</th><th>備註</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="peri-tbody">
+              <tr><td colspan="10"><div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ EDC HARDWARE ─ -->
+    <div class="page" id="page-edchw">
+      <div class="filter-bar">
+        <input class="form-control" id="edchw-search" placeholder="搜尋MID、TID、機型…" oninput="renderEDCHW()">
+        <select class="form-control" id="edchw-status-filter" onchange="renderEDCHW()">
+          <option value="" selected>全部狀態</option>
+          <option value="庫存">庫存</option>
+          <option value="使用中">使用中</option>
+          <option value="維修中">維修中</option>
+          <option value="待退回">待退回</option>
+          <option value="已退回">已退回</option>
+        </select>
+        <button class="btn btn-primary" onclick="openModal('edchw')">＋ 新增EDC</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span>📦</span>
+          <span class="card-title">EDC刷卡機主檔</span>
+          <span class="card-actions"><span id="edchw-count" style="font-size:12px;color:var(--text-muted)"></span></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>用途</th>
+                <th>機型</th>
+                <th>收單行</th><th>MID</th><th>TID</th><th>IP</th>
+                <th>狀態</th><th>入庫日期</th><th>異動日期</th><th>異動原因</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="edchw-tbody">
+              <tr><td colspan="11"><div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ LOAN ─ -->
+    <div class="page" id="page-loan">
+      <div class="page-header" style="margin-bottom:16px">
+        <div>
+          <h2 style="font-size:18px;font-weight:700;color:var(--text-pri);margin:0">借用清冊</h2>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">包含所有外借中的硬體設備與 EDC 刷卡機</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <select class="form-control" id="loan-type-filter" onchange="renderLoan()" style="width:140px">
+            <option value="">全部類型</option>
+            <option value="peri">POS硬體設備</option>
+            <option value="edchw">EDC刷卡機</option>
+          </select>
+          <span id="loan-count" style="font-size:12px;color:var(--text-muted)"></span>
+          <button class="btn btn-outline btn-sm" onclick="exportLoanExcel()" style="white-space:nowrap">📥 匯出 Excel</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-body" style="padding:0">
+          <table style="width:100%;border-collapse:collapse;font-size:14px">
+            <thead>
+              <tr>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border);white-space:nowrap">類型</th>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border)">識別</th>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border)">型號</th>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border)">借用人</th>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border)">借用用途</th>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border);white-space:nowrap">借用日期</th>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border);white-space:nowrap">預計歸還</th>
+                <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-muted);border-bottom:1px solid var(--border)">聯絡電話</th>
+              </tr>
+            </thead>
+            <tbody id="loan-tbody">
+              <tr><td colspan="8"><div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ LOG ─ -->
+    <div class="page" id="page-log">
+      <div class="filter-bar">
+        <input class="form-control" id="log-key-search" placeholder="🔍 資產編號 / TID" oninput="renderLog()" style="width:180px" maxlength="30">
+        <input class="form-control" type="date" id="log-date-from" onchange="renderLog()" title="起始日期">
+        <span style="font-size:12px;color:var(--text-muted);white-space:nowrap">～</span>
+        <input class="form-control" type="date" id="log-date-to" onchange="renderLog()" title="截止日期">
+        <select class="form-control" id="log-category-filter" onchange="onLogCategoryChange()" style="width:120px">
+          <option value="">全部類型</option>
+          <optgroup label="── 軟體 ──">
+            <option value="POS">POS收銀機</option>
+            <option value="EDC">POS-EDC關聯</option>
+          </optgroup>
+          <optgroup label="── 硬體 ──">
+            <option value="PERI">POS硬體設備</option>
+            <option value="EDCHW">EDC刷卡機</option>
+          </optgroup>
+        </select>
+        <select class="form-control" id="log-sub-filter" onchange="onLogSubChange()" style="width:150px;display:none">
+          <option value="">全部細項</option>
+        </select>
+        <select class="form-control" id="log-model-filter" onchange="renderLog()" style="width:150px;display:none">
+          <option value="">全部型號</option>
+        </select>
+        <select class="form-control" id="log-action-filter" onchange="renderLog()">
+          <option value="">全部異動</option>
+          <option value="CREATE">新增</option>
+          <option value="UPDATE">修改</option>
+          <option value="STATUS">狀態異動</option>
+          <option value="DELETE">刪除</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="exportLogExcel()" style="white-space:nowrap">📥 匯出 Excel</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span>📋</span>
+          <span class="card-title">異動歷程紀錄</span>
+          <span class="card-actions"><span id="log-count" style="font-size:12px;color:var(--text-muted)"></span></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>異動時間</th><th>對象類型</th><th>對象識別</th>
+                <th>異動類型</th><th>異動說明</th><th>操作人員</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody">
+              <tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📋</div><p>尚無異動紀錄</p></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─ CONFIG ─ -->
+    <div class="page" id="page-config">
+      <div class="card" style="max-width:600px">
+        <div class="card-header">
+          <span>⚙️</span>
+          <span class="card-title">Firebase 專案設定</span>
+        </div>
+        <div class="card-body">
+          <div class="config-banner">
+            📌 <strong>建議做法</strong>：請直接將 Firebase 設定值填入 HTML 原始碼的 <code>HARDCODED_FB_CONFIG</code> 區塊後上傳 GitHub，所有裝置開啟即自動連線，不需每次手動設定。<br><br>
+            若要臨時切換，可於下方填入設定值按「儲存並連線」，設定存於此瀏覽器的 LocalStorage，清除瀏覽器資料後需重新填入。
+          </div>
+          <div class="form-grid" style="gap:12px">
+            <div class="form-group">
+              <label class="form-label required">API Key</label>
+              <input class="form-control" id="cfg-apiKey" placeholder="AIzaSy…">
+            </div>
+            <div class="form-group">
+              <label class="form-label required">Auth Domain</label>
+              <input class="form-control" id="cfg-authDomain" placeholder="your-project.firebaseapp.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label required">Project ID</label>
+              <input class="form-control" id="cfg-projectId" placeholder="your-project-id">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Storage Bucket</label>
+              <input class="form-control" id="cfg-storageBucket" placeholder="your-project.appspot.com">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Messaging Sender ID</label>
+              <input class="form-control" id="cfg-messagingSenderId" placeholder="123456789">
+            </div>
+            <div class="form-group">
+              <label class="form-label">App ID</label>
+              <input class="form-control" id="cfg-appId" placeholder="1:123456789:web:abc123">
+            </div>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:8px">
+            <button class="btn btn-primary" onclick="saveFirebaseConfig()">💾 儲存並連線</button>
+            <button class="btn btn-outline" onclick="clearFirebaseConfig()">🗑 清除設定</button>
+          </div>
+          <div style="margin-top:16px" id="cfg-status"></div>
+        </div>
+      </div>
+
+      <div class="card" style="max-width:600px;margin-top:16px">
+        <div class="card-header"><span>🧪</span><span class="card-title">示範資料</span></div>
+        <div class="card-body">
+          <p style="font-size:13px;color:var(--text-sec);margin-bottom:12px">載入模擬資料以快速展示系統功能。</p>
+          <button class="btn btn-amber" onclick="loadDemoData()">📥 載入示範資料</button>
+          <button class="btn btn-outline" style="margin-left:8px" onclick="clearAllData()">🗑 清除全部資料</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /layout -->
+
+<!-- ══ MODALS ══ -->
+
+<!-- POS Modal -->
+<div class="modal-overlay" id="modal-pos">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="modal-pos-title-icon">🖥️</span>
+      <span class="modal-title" id="modal-pos-title">新增 POS 收銀機</span>
+      <button class="modal-close" onclick="closeModal('pos')">✕</button>
+    </div>
+    <div class="modal-body modal-body-pos">
+      <div class="form-grid pos-form-grid">
+
+        <div class="pos-section-label">基本資訊</div>
+
+        <!-- 機號 -->
+        <div class="form-group">
+          <label class="pos-label required">機號</label>
+          <input class="pos-control" id="pos-machine_no"
+            maxlength="6" placeholder="A00001"
+            oninput="formatCodeInput(this,6)"
+            style="text-transform:uppercase;letter-spacing:0.08em">
+        </div>
+
+        <!-- 機型 -->
+        <div class="form-group">
+          <label class="pos-label required">機型</label>
+          <select class="pos-control" id="pos-model">
+            <option value="">請選擇</option>
+            <option value="9635">9635</option>
+            <option value="大黑">大黑</option>
+            <option value="mPOS">mPOS</option>
+            <option value="安卓">安卓</option>
+          </select>
+        </div>
+
+        <!-- 樓層 -->
+        <div class="form-group">
+          <label class="pos-label required">樓層</label>
+          <select class="pos-control" id="pos-floor">
+            <option value="">請選擇</option>
+            <option>B2</option><option>B1</option>
+            <option>01</option><option>02</option><option>03</option>
+            <option>04</option><option>05</option><option>06</option>
+            <option>35</option>
+            <option>85</option><option>86</option>
+            <option>88</option><option>89</option><option>91</option>
+            <option>Office</option><option>觀景台</option>
+          </select>
+        </div>
+
+        <!-- 櫃號 -->
+        <div class="form-group">
+          <label class="pos-label required">櫃號</label>
+          <input class="pos-control" id="pos-booth_no"
+            maxlength="5" placeholder="A0101"
+            oninput="formatCodeInput(this,5)"
+            style="text-transform:uppercase;letter-spacing:0.08em">
+        </div>
+
+        <!-- 櫃名 -->
+        <div class="form-group">
+          <label class="pos-label required">櫃名</label>
+          <input class="pos-control" id="pos-booth_name"
+            maxlength="40" placeholder="例：UNIQLO">
+        </div>
+
+        <!-- IP位址 -->
+        <div class="form-group">
+          <label class="pos-label required">IP位址</label>
+          <input class="pos-control" id="pos-ip_addr"
+            placeholder="20.135"
+            oninput="formatIPInput(this)"
+            inputmode="decimal" maxlength="7">
+        </div>
+
+        <div class="pos-section-label">狀態與設定</div>
+
+        <!-- POS狀態 -->
+        <div class="form-group">
+          <label class="pos-label required">POS狀態</label>
+          <select class="pos-control" id="pos-status">
+            <option value="啟用">啟用</option>
+            <option value="停用">停用</option>
+            <option value="虛擬">虛擬</option>
+            <option value="EC虛擬">EC虛擬</option>
+          </select>
+        </div>
+
+        <!-- 是否為特櫃 -->
+        <div class="form-group">
+          <label class="pos-label required">是否為特櫃
+            <span style="font-size:11px;font-weight:400;color:var(--text-muted)">(不用101POS)</span>
+          </label>
+          <select class="pos-control" id="pos-is_special_counter">
+            <option value="false">否</option>
+            <option value="true">是</option>
+          </select>
+        </div>
+
+        <!-- 是否統收 -->
+        <div class="form-group">
+          <label class="pos-label required">是否統收</label>
+          <select class="pos-control" id="pos-is_central_collect">
+            <option value="false">否</option>
+            <option value="true">是</option>
+          </select>
+        </div>
+
+        <!-- 起始日期 -->
+        <div class="form-group">
+          <label class="pos-label required">起始日期</label>
+          <input class="pos-control" type="date" id="pos-start_date">
+        </div>
+
+        <!-- 終止日期 -->
+        <div class="form-group">
+          <label class="pos-label required">終止日期</label>
+          <input class="pos-control" type="date" id="pos-end_date">
+        </div>
+
+        <!-- 電話（非必填） -->
+        <div class="form-group">
+          <label class="pos-label">電話</label>
+          <input class="pos-control" id="pos-pos_type"
+            placeholder="02-8101-8101"
+            inputmode="tel" maxlength="20">
+        </div>
+
+        <!-- 備註（非必填，橫跨全列） -->
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="pos-label">備註</label>
+          <textarea class="pos-control" id="pos-remark"
+            placeholder="備註說明…"
+            style="min-height:52px;resize:vertical"></textarea>
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('pos')">取消</button>
+      <button class="btn btn-primary" onclick="saveRecord('pos')">💾 儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDC Modal (POS-EDC 關聯) -->
+<div class="modal-overlay" id="modal-edc">
+  <div class="modal">
+    <div class="modal-header">
+      <span>🔗</span>
+      <span class="modal-title" id="modal-edc-title">新增 POS-EDC 關聯</span>
+      <button class="modal-close" onclick="closeModal('edc')">✕</button>
+    </div>
+    <div class="modal-body modal-body-pos">
+      <div class="form-grid pos-form-grid">
+
+        <!-- POS機號：查詢已建檔POS主檔 -->
+        <div class="form-group">
+          <label class="pos-label required">POS機號</label>
+          <input class="pos-control" id="edc-pos_machine_no"
+            list="pos-machine-no-list"
+            maxlength="6"
+            placeholder="輸入或選擇機號"
+            style="text-transform:uppercase"
+            oninput="onPOSMachineNoInput(this)">
+          <datalist id="pos-machine-no-list"></datalist>
+        </div>
+
+        <!-- 特殊用途 -->
+        <div class="form-group">
+          <label class="pos-label">特殊用途</label>
+          <select class="pos-control" id="edc-special_purpose" onchange="onSpecialPurposeChange()">
+            <option value="">無</option>
+            <option value="帳務專用">帳務專用（F39921）</option>
+            <option value="統收">統收</option>
+          </select>
+        </div>
+
+        <!-- 統收時：撈選機號開頭為A的POS清單 -->
+        <div class="form-group" id="edc-central-collect-wrap" style="display:none">
+          <label class="pos-label">統收 POS 機號</label>
+          <select class="pos-control" id="edc-central_collect_pos" onchange="onCentralCollectPosChange()">
+            <option value="">請選擇</option>
+          </select>
+        </div>
+
+        <!-- 關聯TID：8碼數字，查詢EDC刷卡機主檔 -->
+        <div class="form-group">
+          <label class="pos-label required">關聯TID</label>
+          <input class="pos-control" id="edc-tid"
+            placeholder="8碼數字"
+            inputmode="numeric"
+            maxlength="8"
+            oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,8); onLinkedTIDInput(this.value)">
+        </div>
+
+        <!-- 起始日期 -->
+        <div class="form-group">
+          <label class="pos-label required">起始日期</label>
+          <input class="pos-control" type="date" id="edc-start_date">
+        </div>
+
+        <!-- 終止日期 -->
+        <div class="form-group">
+          <label class="pos-label required">終止日期</label>
+          <input class="pos-control" type="date" id="edc-end_date">
+        </div>
+
+        <!-- 狀態 -->
+        <div class="form-group">
+          <label class="pos-label required">狀態</label>
+          <select class="pos-control" id="edc-status">
+            <option value="啟用" selected>啟用</option>
+            <option value="停用">停用</option>
+          </select>
+        </div>
+
+        <!-- 已設定資料顯示區（依關聯TID查詢EDC刷卡機主檔顯示） -->
+        <div class="pos-section-label" id="edc-tid-info-label" style="display:none">已設定資料（依關聯TID查詢）</div>
+        <div class="form-group" id="edc-info-ip-wrap" style="display:none">
+          <label class="pos-label">IP</label>
+          <div class="pos-readonly-value" id="edc-info-ip">—</div>
+        </div>
+        <div class="form-group" id="edc-info-bonus-wrap" style="display:none">
+          <label class="pos-label">紅利 TID</label>
+          <div class="pos-readonly-value" id="edc-info-bonus">—</div>
+        </div>
+        <div class="form-group" id="edc-info-installment-wrap" style="display:none">
+          <label class="pos-label">分期 TID</label>
+          <div class="pos-readonly-value" id="edc-info-installment">—</div>
+        </div>
+        <div class="form-group" id="edc-info-unionpay-wrap" style="display:none">
+          <label class="pos-label">銀聯 TID</label>
+          <div class="pos-readonly-value" id="edc-info-unionpay">—</div>
+        </div>
+        <div class="form-group" id="edc-info-ae-wrap" style="display:none">
+          <label class="pos-label">AE TID</label>
+          <div class="pos-readonly-value" id="edc-info-ae">—</div>
+        </div>
+        <div class="form-group" id="edc-info-notfound-wrap" style="display:none;grid-column:1/-1">
+          <div style="font-size:12px;color:var(--danger);padding:6px 0">⚠️ 查無此 TID 對應的 EDC 刷卡機資料，請先至「EDC刷卡機」頁面建檔。</div>
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('edc')">取消</button>
+      <button class="btn btn-primary" onclick="saveRecord('edc')">💾 儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Peripheral Modal -->
+<div class="modal-overlay" id="modal-peri">
+  <div class="modal">
+    <div class="modal-header">
+      <span>🔌</span>
+      <span class="modal-title" id="modal-peri-title">新增 硬體設備</span>
+      <button class="modal-close" onclick="closeModal('peri')">✕</button>
+    </div>
+    <div class="modal-body modal-body-pos">
+      <div class="form-grid pos-form-grid">
+
+        <!-- 1. 設備類型 -->
+        <div class="form-group">
+          <label class="pos-label required">設備類型</label>
+          <select class="pos-control" id="peri-dev_type" onchange="onPeriDevTypeChange()">
+            <option value="">請選擇</option>
+            <option>POS主機</option><option>mPOS</option><option>發票機</option><option>UPS</option>
+            <option>感應讀卡機</option><option>掃描器</option><option>悠遊卡機</option><option>WiFi AP</option>
+          </select>
+        </div>
+
+        <!-- 2. 資產編號：文字與數字 -->
+        <div class="form-group">
+          <label class="pos-label required">資產編號</label>
+          <input class="pos-control" id="peri-asset_no" placeholder="例：IT-2024-001">
+        </div>
+
+        <!-- 3. 型號：依設備類型動態選單，可填可選 -->
+        <div class="form-group">
+          <label class="pos-label required">型號</label>
+          <input class="pos-control" id="peri-model_no"
+            list="peri-model-list"
+            placeholder="請先選擇設備類型">
+          <datalist id="peri-model-list"></datalist>
+        </div>
+
+        <div class="form-group">
+          <label class="pos-label">S/N</label>
+          <input class="pos-control" id="peri-serial_no" placeholder="原廠序號" autocomplete="off">
+        </div>
+
+        <div class="form-group">
+          <label class="pos-label">品牌</label>
+          <input class="pos-control" id="peri-brand" placeholder="例：EPSON">
+        </div>
+
+        <!-- 4. 設備狀態：庫存為預設，借出/使用中觸發對應必填 -->
+        <div class="form-group">
+          <label class="pos-label required">設備狀態</label>
+          <select class="pos-control" id="peri-status" onchange="onPeriStatusChange()">
+            <option value="庫存" selected>庫存</option>
+            <option value="使用中">使用中</option>
+            <option value="借出">借出</option>
+            <option value="維修中">維修中</option>
+            <option value="已報廢">已報廢</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="pos-label" id="peri-location-label">位置</label>
+          <input class="pos-control" id="peri-location" placeholder="例：01F-B101">
+        </div>
+
+        <div class="form-group">
+          <label class="pos-label">入庫日期</label>
+          <input class="pos-control" id="peri-inbound_date"
+            placeholder="MMDD，例：0615"
+            inputmode="numeric"
+            maxlength="4"
+            oninput="formatInboundDateInput(this)">
+        </div>
+
+        <!-- 借出資訊（設備狀態=借出時顯示） -->
+        <div id="peri-loan-section" style="display:none;grid-column:1/-1;background:#FFF9E6;border:1px solid #E8C84A;border-radius:6px;padding:12px 14px;margin-bottom:4px">
+          <div style="font-size:12px;font-weight:600;color:#8a6c00;margin-bottom:10px;letter-spacing:.03em">📋 借出資訊</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 14px">
+            <div class="form-group" style="margin:0">
+              <label class="pos-label required">借用人</label>
+              <input class="pos-control" id="peri-loan_person" placeholder="姓名或單位" maxlength="40">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label required">借用用途</label>
+              <input class="pos-control" id="peri-loan_purpose" placeholder="借用目的說明" maxlength="80">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">聯絡電話</label>
+              <input class="pos-control" id="peri-loan_phone" placeholder="分機或手機" maxlength="20" inputmode="tel">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label required">借用日期</label>
+              <input class="pos-control" type="date" id="peri-loan_date">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">預計歸還日期</label>
+              <input class="pos-control" type="date" id="peri-loan_return_date">
+            </div>
+          </div>
+        </div>
+
+        <!-- 維修資訊（設備狀態=維修中時顯示） -->
+        <div id="peri-repair-section" style="display:none;grid-column:1/-1;background:#FFF3E0;border:1px solid #E8A050;border-radius:6px;padding:12px 14px;margin-bottom:4px">
+          <div style="font-size:12px;font-weight:600;color:#7a4500;margin-bottom:10px;letter-spacing:.03em">🔧 維修資訊</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 14px">
+            <div class="form-group" style="margin:0;grid-column:1/-1">
+              <label class="pos-label required">故障原因</label>
+              <input class="pos-control" id="peri-repair_reason" placeholder="請說明故障原因" maxlength="100">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">寄件日期</label>
+              <input class="pos-control" type="date" id="peri-repair_ship_date">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">收件日期</label>
+              <input class="pos-control" type="date" id="peri-repair_receive_date">
+            </div>
+          </div>
+        </div>
+
+        <!-- 備註 -->
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="pos-label">備註</label>
+          <textarea class="pos-control" id="peri-remark"
+            placeholder="備註說明…" style="min-height:52px;resize:vertical"></textarea>
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('peri')">取消</button>
+      <button class="btn btn-primary" onclick="saveRecord('peri')">💾 儲存</button>
+    </div>
+  </div>
+</div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('peri')">取消</button>
+      <button class="btn btn-primary" onclick="saveRecord('peri')">💾 儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDC Hardware Modal -->
+<div class="modal-overlay" id="modal-edchw">
+  <div class="modal">
+    <div class="modal-header">
+      <span>💳</span>
+      <span class="modal-title" id="modal-edchw-title">新增 EDC 刷卡機</span>
+      <button class="modal-close" onclick="closeModal('edchw')">✕</button>
+    </div>
+    <div class="modal-body modal-body-pos">
+      <div class="form-grid pos-form-grid">
+
+        <!-- 用途 -->
+        <div class="form-group">
+          <label class="pos-label required">用途</label>
+          <select class="pos-control" id="edchw-purpose">
+            <option value="正式機">正式機</option>
+            <option value="測試機">測試機</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+
+        <!-- 收單銀行 -->
+        <div class="form-group">
+          <label class="pos-label required">收單銀行</label>
+          <select class="pos-control" id="edchw-acquirer_bank" onchange="filterMIDByBank()">
+            <option value="">請選擇</option>
+            <option value="中信">中信</option>
+            <option value="聯信">聯信</option>
+          </select>
+        </div>
+
+        <!-- 機型 -->
+        <div class="form-group">
+          <label class="pos-label required">機型</label>
+          <select class="pos-control" id="edchw-model">
+            <option value="">請選擇</option>
+            <option>VX820+520</option>
+            <option>VX820</option>
+            <option>X990-Plus</option>
+            <option>V3C+S300</option>
+            <option>X990-PINPad</option>
+            <option>MEGA-3000</option>
+            <option>V3C</option>
+            <option>Move/5000</option>
+          </select>
+        </div>
+
+        <!-- 無線刷卡機 -->
+        <div class="form-group" style="align-self:end;padding-bottom:6px">
+          <label class="pos-label" style="margin-bottom:0">&nbsp;</label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-pri);user-select:none">
+            <input type="checkbox" id="edchw-is_wireless" onchange="onEdchwWirelessChange()"
+              style="width:16px;height:16px;cursor:pointer;accent-color:#C0392B">
+            <span>無線刷卡機</span>
+          </label>
+        </div>
+
+        <!-- MID -->
+        <div class="form-group">
+          <label class="pos-label required">MID（商店代號）</label>
+          <select class="pos-control" id="edchw-mid">
+            <option value="">請先選擇收單銀行</option>
+            <option value="0101000383" data-bank="中信">0101000383（一般）</option>
+            <option value="010500485" data-bank="中信">010500485（餐廳）</option>
+            <option value="011440006" data-bank="中信">011440006（觀景台）</option>
+            <option value="010500587" data-bank="中信">010500587（美食街）</option>
+            <option value="0101618526" data-bank="中信">0101618526（郵購）</option>
+            <option value="010100107" data-bank="中信">010100107（大額專用）</option>
+            <option value="0126900065" data-bank="中信">0126900065（自助售票）</option>
+            <option value="0101001295" data-bank="中信">0101001295（LV專用）</option>
+            <option value="0101001301" data-bank="中信">0101001301（LV大額專用）</option>
+            <option value="012690004" data-bank="中信">012690004（停管）</option>
+            <option value="101013178" data-bank="聯信">101013178（聯信）</option>
+          </select>
+        </div>
+
+        <!-- TID：8碼數字 -->
+        <div class="form-group">
+          <label class="pos-label required">TID（端末機號）</label>
+          <input class="pos-control" id="edchw-tid"
+            placeholder="8碼數字"
+            inputmode="numeric"
+            maxlength="8"
+            oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,8)">
+        </div>
+
+        <!-- IP：IPv4格式 -->
+        <div class="form-group">
+          <label class="pos-label required" id="edchw-ip-label">IP</label>
+          <input class="pos-control" id="edchw-ip_addr"
+            placeholder="192.168.1.100"
+            inputmode="decimal"
+            maxlength="15"
+            oninput="formatIPv4Input(this)">
+        </div>
+
+        <!-- 設備狀態 -->
+        <div class="form-group">
+          <label class="pos-label required">設備狀態</label>
+          <select class="pos-control" id="edchw-status" onchange="onEdchwStatusChange()">
+            <option value="庫存" selected>庫存</option>
+            <option value="使用中">使用中</option>
+            <option value="借出">借出</option>
+            <option value="維修中">維修中</option>
+            <option value="待退回">待退回</option>
+            <option value="已退回">已退回</option>
+          </select>
+        </div>
+
+        <!-- 入庫日期 -->
+        <div class="form-group">
+          <label class="pos-label required">入庫日期</label>
+          <input class="pos-control" type="date" id="edchw-inbound_date">
+        </div>
+
+        <!-- 異動日期 -->
+        <div class="form-group">
+          <label class="pos-label">異動日期</label>
+          <input class="pos-control" type="date" id="edchw-change_date">
+        </div>
+
+        <!-- 借出資訊（狀態=借出時顯示） -->
+        <div id="edchw-loan-section" style="display:none;grid-column:1/-1;background:#FFF9E6;border:1px solid #E8C84A;border-radius:6px;padding:12px 14px;margin-bottom:4px">
+          <div style="font-size:12px;font-weight:600;color:#8a6c00;margin-bottom:10px;letter-spacing:.03em">📋 借出資訊</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 14px">
+            <div class="form-group" style="margin:0">
+              <label class="pos-label required" id="edchw-loan-date-label">借出日期</label>
+              <input class="pos-control" type="date" id="edchw-loan_date">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label required">借用人</label>
+              <input class="pos-control" id="edchw-loan_person" placeholder="姓名或單位" maxlength="40">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">聯絡電話</label>
+              <input class="pos-control" id="edchw-loan_phone" placeholder="分機或手機" maxlength="20" inputmode="tel">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label required">用途</label>
+              <input class="pos-control" id="edchw-loan_purpose" placeholder="借用目的說明" maxlength="80">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">預計歸還日</label>
+              <input class="pos-control" type="date" id="edchw-loan_return_date">
+            </div>
+          </div>
+        </div>
+
+        <!-- 維修資訊（設備狀態=維修中時顯示） -->
+        <div id="edchw-repair-section" style="display:none;grid-column:1/-1;background:#FFF3E0;border:1px solid #E8A050;border-radius:6px;padding:12px 14px;margin-bottom:4px">
+          <div style="font-size:12px;font-weight:600;color:#7a4500;margin-bottom:10px;letter-spacing:.03em">🔧 維修資訊</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 14px">
+            <div class="form-group" style="margin:0;grid-column:1/-1">
+              <label class="pos-label required">故障原因</label>
+              <input class="pos-control" id="edchw-repair_reason" placeholder="請說明故障原因" maxlength="100">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">報修日期</label>
+              <input class="pos-control" type="date" id="edchw-repair_report_date">
+            </div>
+            <div class="form-group" style="margin:0">
+              <label class="pos-label">修復日期</label>
+              <input class="pos-control" type="date" id="edchw-repair_fix_date">
+            </div>
+          </div>
+        </div>
+
+        <!-- 加值功能 TID -->
+        <div class="pos-section-label">加值功能 TID</div>
+
+        <div class="form-group">
+          <label class="pos-label">紅利 TID</label>
+          <input class="pos-control" id="edchw-bonus_tid" placeholder="選填"
+            inputmode="numeric" maxlength="8"
+            oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,8)">
+        </div>
+
+        <div class="form-group">
+          <label class="pos-label">分期 TID</label>
+          <input class="pos-control" id="edchw-installment_tid" placeholder="選填"
+            inputmode="numeric" maxlength="8"
+            oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,8)">
+        </div>
+
+        <div class="form-group">
+          <label class="pos-label">銀聯 TID</label>
+          <input class="pos-control" id="edchw-unionpay_tid" placeholder="選填"
+            inputmode="numeric" maxlength="8"
+            oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,8)">
+        </div>
+
+        <div class="form-group">
+          <label class="pos-label">AE TID</label>
+          <input class="pos-control" id="edchw-ae_tid" placeholder="選填"
+            inputmode="numeric" maxlength="8"
+            oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,8)">
+        </div>
+
+        <!-- 備註（選填） -->
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="pos-label">備註</label>
+          <textarea class="pos-control" id="edchw-remark"
+            placeholder="備註說明…" style="min-height:52px;resize:vertical"></textarea>
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('edchw')">取消</button>
+      <button class="btn btn-primary" onclick="saveRecord('edchw')">💾 儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDC 異動紀錄 Modal -->
+<div class="modal-overlay" id="modal-edc-log">
+  <div class="modal modal-lg" style="max-width:820px">
+    <div class="modal-header">
+      <span>📋</span>
+      <span class="modal-title" id="edc-log-modal-title">POS-EDC 關聯異動紀錄</span>
+      <button class="modal-close" onclick="document.getElementById('modal-edc-log').classList.remove('show')">✕</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <div id="edc-log-content" style="min-height:120px">
+        <div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('modal-edc-log').classList.remove('show')">關閉</button>
+    </div>
+  </div>
+</div>
+
+<!-- 修改密碼 Modal -->
+<div class="modal-overlay" id="modal-changepwd">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <span>🔑</span>
+      <span class="modal-title">修改密碼</span>
+      <button class="modal-close" onclick="document.getElementById('modal-changepwd').classList.remove('show')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="changepwd-error" style="display:none;background:#FEE;border:1px solid #E74C3C;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px;color:#C0392B"></div>
+      <div class="form-group">
+        <label class="form-label required">目前密碼</label>
+        <input type="password" class="form-control" id="pwd-current" placeholder="請輸入目前密碼" maxlength="64">
+      </div>
+      <div class="form-group">
+        <label class="form-label required">新密碼</label>
+        <input type="password" class="form-control" id="pwd-new" placeholder="請輸入新密碼（至少6碼）" maxlength="64">
+      </div>
+      <div class="form-group">
+        <label class="form-label required">確認新密碼</label>
+        <input type="password" class="form-control" id="pwd-confirm" placeholder="再次輸入新密碼" maxlength="64">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="document.getElementById('modal-changepwd').classList.remove('show')">取消</button>
+      <button class="btn btn-primary" onclick="doChangePwd()">確認修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- Topology Modal -->
+<div class="modal-overlay" id="modal-topo">
+  <div class="modal" style="max-width:860px;width:95vw">
+    <div class="modal-header">
+      <span>🔗</span>
+      <span class="modal-title" id="topo-modal-title">設備拓樸圖</span>
+      <button class="modal-close" onclick="document.getElementById('modal-topo').classList.remove('show')">✕</button>
+    </div>
+    <div class="modal-body" style="padding:0;background:#F0F4F8;min-height:520px">
+      <div id="topo-content" style="position:relative;min-height:520px;display:flex;align-items:center;justify-content:center">
+        <div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Status Change Modal -->
+<div class="modal-overlay" id="modal-status">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <span>🔄</span>
+      <span class="modal-title">異動狀態</span>
+      <button class="modal-close" onclick="closeModal('status')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid" style="gap:14px">
+        <div class="form-group">
+          <label class="form-label">目前狀態</label>
+          <div style="font-size:13px;padding:8px 0" id="status-current-display">—</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label required">異動至</label>
+          <select class="form-control" id="status-new-value" onchange="onStatusModalChange()">
+            <option>使用中</option><option>庫存</option><option>備機</option>
+            <option>維修中</option><option>停用</option><option>調撥中</option>
+            <option>待退回</option><option>已退回</option>
+            <option>待報廢</option><option>已報廢</option><option>遺失</option>
+          </select>
+        </div>
+        <!-- peri 使用中時，要求填入 POS機號（位置）-->
+        <div class="form-group" id="status-location-group" style="display:none">
+          <label class="form-label required">位置（POS機號）</label>
+          <input class="form-control" id="status-location-input" placeholder="請填寫POS機號，例：A00001" maxlength="20">
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px">⚠️ 狀態改為「使用中」時，須同步更新「位置」欄位</div>
+        </div>
+        <!-- peri / edchw 借出時，要求填入借用資訊 -->
+        <div id="status-loan-group" style="display:none;background:#FFF9E6;border:1px solid #E8C84A;border-radius:6px;padding:10px 12px;margin-top:2px">
+          <div style="font-size:11px;font-weight:600;color:#8a6c00;margin-bottom:8px">📋 借出資訊</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label class="form-label required" style="font-size:11px">借用人</label>
+              <input class="form-control" id="status-loan-person" placeholder="姓名或單位" maxlength="40">
+            </div>
+            <div>
+              <label class="form-label required" style="font-size:11px">借用日期</label>
+              <input class="form-control" type="date" id="status-loan-date">
+            </div>
+            <div>
+              <label class="form-label required" style="font-size:11px">借用用途</label>
+              <input class="form-control" id="status-loan-purpose" placeholder="借用目的說明" maxlength="80">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:11px">預計歸還日期</label>
+              <input class="form-control" type="date" id="status-loan-return">
+            </div>
+          </div>
+        </div>
+        <!-- peri / edchw 維修中時，要求填入維修資訊（欄位標籤依模組動態切換） -->
+        <div id="status-repair-group" style="display:none;background:#FFF3E0;border:1px solid #E8A050;border-radius:6px;padding:10px 12px;margin-top:2px">
+          <div style="font-size:11px;font-weight:600;color:#7a4500;margin-bottom:8px">🔧 維修資訊</div>
+          <div style="display:grid;grid-template-columns:1fr;gap:8px">
+            <div>
+              <label class="form-label required" style="font-size:11px">故障原因</label>
+              <input class="form-control" id="status-repair-reason" placeholder="請說明故障原因" maxlength="100">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div>
+                <label class="form-label" style="font-size:11px" id="status-repair-date1-label">寄件日期</label>
+                <input class="form-control" type="date" id="status-repair-date1">
+              </div>
+              <div>
+                <label class="form-label" style="font-size:11px" id="status-repair-date2-label">收件日期</label>
+                <input class="form-control" type="date" id="status-repair-date2">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label required">異動原因</label>
+          <textarea class="form-control" id="status-reason" placeholder="請填寫異動原因（必填）" style="min-height:72px"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('status')">取消</button>
+      <button class="btn btn-amber" onclick="confirmStatusChange()">確認異動</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ══ SCRIPTS ══ -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script type="module">
+// ── Firebase（與租戶 POS 資料維護共用專案與登入）──
+const FB = {apiKey:"AIzaSyApAO5NwuoXSJtO3y53taHLPgDxYk32v8E",authDomain:"posteam-tenant.firebaseapp.com",projectId:"posteam-tenant"};
+firebase.initializeApp(FB);
+const auth = firebase.auth();
+const collection = (db, c) => db.collection(c);
+const doc = (db, c, id) => db.collection(c).doc(id);
+const query = (col, o) => col.orderBy(...o);
+const orderBy = (...o) => o;
+const getDocs = q => q.get();
+const addDoc = (col, data) => col.add(data);
+const updateDoc = (ref, data) => ref.update(data);
+const deleteDoc = ref => ref.delete();
+const serverTimestamp = () => firebase.firestore.FieldValue.serverTimestamp();
+
+// ── State ──
+let db = null;
+let useFirebase = false;
+let editingId = null;
+
+// ══════════════════════════════════════════════════════
+//  🔧 Firebase 設定（直接寫入，免每次重新設定）
+//  請將下方 HARDCODED_FB_CONFIG 填入您的 Firebase 專案資料
+//  填入後上傳到 GitHub，任何裝置開啟都會自動連線
+// ══════════════════════════════════════════════════════
+const HARDCODED_FB_CONFIG = {
+  apiKey:            '',   // 填入 API Key
+  authDomain:        '',   // 填入 Auth Domain
+  projectId:         '',   // 填入 Project ID
+  storageBucket:     '',   // 填入 Storage Bucket
+  messagingSenderId: '',   // 填入 Messaging Sender ID
+  appId:             '',   // 填入 App ID
+};
+// 若上方 projectId 有填入，則優先使用硬寫設定（忽略 localStorage）
+const USE_HARDCODED = !!HARDCODED_FB_CONFIG.projectId;
+let editingType = null;
+let statusTarget = null; // {type, id, currentStatus}
+
+const COLLECTIONS = {
+  pos: 'dm_pos',
+  edc: 'dm_edc',
+  peri: 'dm_peri',
+  edchw: 'dm_edchw',
+  log: 'dm_log'
+};
+
+const LOCAL_KEYS = {
+  pos: 'dm_pos', edc: 'dm_edc',
+  peri: 'dm_peri', edchw: 'dm_edchw', log: 'dm_log'
+};
+
+// ── LocalStorage Helpers ──
+function lsGet(key) {
+  try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
+}
+function lsSet(key, val) {
+  localStorage.setItem(key, JSON.stringify(val));
+}
+function lsAdd(key, record) {
+  const arr = lsGet(key);
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  arr.unshift({ id, ...record, createdAt: new Date().toISOString() });
+  lsSet(key, arr);
+  return id;
+}
+function lsUpdate(key, id, updates) {
+  const arr = lsGet(key);
+  const idx = arr.findIndex(r => r.id === id);
+  if (idx > -1) { arr[idx] = { ...arr[idx], ...updates, updatedAt: new Date().toISOString() }; lsSet(key, arr); }
+}
+function lsDelete(key, id) {
+  lsSet(key, lsGet(key).filter(r => r.id !== id));
+}
+
+// ── 按鈕參數跳脫：櫃名等文字含 ' " \ 時，onclick 仍可執行 ──
+function jsArg(v) {
+  return String(v ?? '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,' ')
+    .replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+}
+
+// ── Input Format Helpers ──
+// 機號/櫃號：首碼必須為英文字母（大寫），其餘不限
+window.formatCodeInput = function(el, maxLen) {
+  let v = el.value.toUpperCase();
+  // 移除非字母數字以外的字元
+  v = v.replace(/[^A-Z0-9]/g, '');
+  // 強制首碼為英文字母
+  if (v.length > 0 && !/^[A-Z]/.test(v)) {
+    v = v.replace(/^[^A-Z]+/, '');
+  }
+  el.value = v.slice(0, maxLen);
+};
+
+// EDC刷卡機：依收單銀行篩選 MID 選項（聯信僅顯示101013178，中信顯示其餘所有）
+window.filterMIDByBank = function() {
+  const bank = document.getElementById('edchw-acquirer_bank').value;
+  const midSelect = document.getElementById('edchw-mid');
+  if (!midSelect) return;
+  const options = midSelect.querySelectorAll('option');
+  let hasVisibleSelected = false;
+
+  options.forEach(opt => {
+    if (!opt.dataset.bank) {
+      // 預設提示選項，永遠顯示
+      opt.hidden = false;
+      return;
+    }
+    const match = !bank || opt.dataset.bank === bank;
+    opt.hidden = !match;
+    if (match && opt.selected) hasVisibleSelected = true;
+  });
+
+  // 若目前選中的 MID 不屬於新銀行，重置為預設提示選項
+  if (!hasVisibleSelected) {
+    midSelect.value = '';
+  }
+};
+
+// ════════════════════════════════════════
+// POS-EDC 關聯：相關連動邏輯
+// ════════════════════════════════════════
+
+// 填充 POS機號 datalist（供查詢已建檔資料）
+async function populatePOSMachineNoList() {
+  const list = await getData('pos');
+  const datalist = document.getElementById('pos-machine-no-list');
+  if (!datalist) return;
+  datalist.innerHTML = list
+    .filter(r => r.machine_no)
+    .map(r => `<option value="${r.machine_no}">${r.booth_name || ''}</option>`)
+    .join('');
+}
+
+// 輸入POS機號時的即時校驗提示（純前端輔助，不阻擋輸入）
+window.onPOSMachineNoInput = function(el) {
+  el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+};
+
+// 特殊用途切換：帳務專用自動帶入固定機號；統收則顯示選單供挑選
+window.onSpecialPurposeChange = async function() {
+  const val = document.getElementById('edc-special_purpose').value;
+  const posInput = document.getElementById('edc-pos_machine_no');
+  const ccWrap = document.getElementById('edc-central-collect-wrap');
+
+  if (val === '帳務專用') {
+    if (posInput) { posInput.value = 'F39921'; posInput.readOnly = true; }
+    if (ccWrap) ccWrap.style.display = 'none';
+  } else if (val === '統收') {
+    if (posInput) { posInput.value = ''; posInput.readOnly = true; }
+    if (ccWrap) ccWrap.style.display = '';
+    await populateCentralCollectOptions();
+  } else {
+    if (posInput) { posInput.value = ''; posInput.readOnly = false; }
+    if (ccWrap) ccWrap.style.display = 'none';
+  }
+};
+
+// 統收：撈選機號開頭為 A 的已建檔POS清單
+async function populateCentralCollectOptions() {
+  const list = await getData('pos');
+  const sel = document.getElementById('edc-central_collect_pos');
+  if (!sel) return;
+  const aList = list.filter(r => r.machine_no && r.machine_no.toUpperCase().startsWith('A'));
+  sel.innerHTML = '<option value="">請選擇</option>' +
+    aList.map(r => `<option value="${r.machine_no}">${r.machine_no}${r.booth_name ? '（'+r.booth_name+'）' : ''}</option>`).join('');
+}
+
+// 選擇統收POS機號後，帶入POS機號欄位
+window.onCentralCollectPosChange = function() {
+  const sel = document.getElementById('edc-central_collect_pos');
+  const posInput = document.getElementById('edc-pos_machine_no');
+  if (posInput) posInput.value = sel.value;
+};
+
+function resetCentralCollectWrap() {
+  const ccWrap = document.getElementById('edc-central-collect-wrap');
+  if (ccWrap) ccWrap.style.display = 'none';
+  const posInput = document.getElementById('edc-pos_machine_no');
+  if (posInput) posInput.readOnly = false;
+}
+
+function resetEDCInfoPanel() {
+  document.getElementById('edc-tid-info-label').style.display = 'none';
+  ['ip','bonus','installment','unionpay','ae'].forEach(k => {
+    document.getElementById(`edc-info-${k}-wrap`).style.display = 'none';
+  });
+  document.getElementById('edc-info-notfound-wrap').style.display = 'none';
+}
+
+// 輸入關聯TID後，依TID查詢EDC刷卡機主檔，顯示其詳細資料
+window.onLinkedTIDInput = async function(tid) {
+  resetEDCInfoPanel();
+  if (!tid || tid.length !== 8) return;
+
+  const edcHwList = await getData('edchw');
+  const match = edcHwList.find(r => r.tid === tid);
+
+  document.getElementById('edc-tid-info-label').style.display = '';
+
+  if (!match) {
+    document.getElementById('edc-info-notfound-wrap').style.display = '';
+    return;
+  }
+
+  const fieldMap = { ip: match.ip_addr, bonus: match.bonus_tid, installment: match.installment_tid, unionpay: match.unionpay_tid, ae: match.ae_tid };
+  Object.entries(fieldMap).forEach(([k, v]) => {
+    document.getElementById(`edc-info-${k}-wrap`).style.display = '';
+    document.getElementById(`edc-info-${k}`).textContent = v || '—';
+  });
+};
+
+// ════════════════════════════════════════
+// 硬體設備（POS週邊/硬體設備）：相關連動邏輯
+// ════════════════════════════════════════
+
+// 設備類型 → 對應型號清單
+// MID 對照表（商店代號 → 中文說明）
+const MID_LABEL = {
+  '0101000383': '一般',
+  '010500485':  '餐廳',
+  '011440006':  '觀景台',
+  '010500587':  '美食街',
+  '0101618526': '郵購',
+  '010100107':  '大額專用',
+  '0126900065': '自助售票',
+  '0101001295': 'LV專用',
+  '0101001301': 'LV大額專用',
+  '012690004':  '停管',
+  '101013178':  '聯信',
+};
+
+const PERI_MODEL_MAP = {
+  'POS主機': ['9635', '大黑'],
+  'mPOS': ['X990'],
+  '發票機': ['EPSON-T70', 'EPSON-T82II', 'EPSON-T82III'],
+  'UPS': ['飛碟FT-TS10H'],
+  '感應讀卡機': ['NFC-ACR1252U'],
+  '掃描器': ['手持式 Honeywell-1900', '桌上型 Honeywell-HF680'],
+  '悠遊卡機': ['商場 QP-1000', '觀景台 QP-3000E'],
+  'WiFi AP': ['ARUBA-APIN0535'],
+};
+
+// 設備類型變動時，先清空型號值，再依對應表重建型號 datalist（型號欄仍可直接輸入自由文字）
+window.onPeriDevTypeChange = function() {
+  const devType = document.getElementById('peri-dev_type').value;
+  const datalist = document.getElementById('peri-model-list');
+  const modelInput = document.getElementById('peri-model_no');
+  if (!datalist) return;
+
+  // 先清空原本選定的型號值
+  if (modelInput) modelInput.value = devType === 'mPOS' ? 'X990' : '';
+
+  const models = PERI_MODEL_MAP[devType] || [];
+  datalist.innerHTML = models.map(m => `<option value="${m}"></option>`).join('');
+  if (modelInput) modelInput.placeholder = devType ? '請選擇或輸入型號' : '請先選擇設備類型';
+};
+
+// 狀態變動時：借出→備註需填借用者；使用中→位置需填POS機號
+// EDC刷卡機：無線刷卡機 checkbox 聯動 IP 欄位
+window.onEdchwWirelessChange = function() {
+  const isWireless = document.getElementById('edchw-is_wireless').checked;
+  const ipInput    = document.getElementById('edchw-ip_addr');
+  const ipLabel    = document.getElementById('edchw-ip-label');
+  if (isWireless) {
+    ipInput.value       = '';
+    ipInput.disabled    = true;
+    ipInput.placeholder = '無線刷卡機，無須填寫IP';
+    ipInput.style.background = '#F0F2F5';
+    ipInput.style.color       = '#aaa';
+    ipLabel.classList.remove('required');
+    ipLabel.textContent = 'IP';
+  } else {
+    ipInput.disabled    = false;
+    ipInput.placeholder = '192.168.1.100';
+    ipInput.style.background = '';
+    ipInput.style.color       = '';
+    ipLabel.classList.add('required');
+    ipLabel.textContent = 'IP';
+  }
+};
+
+// EDC刷卡機：狀態切換時顯示/隱藏借出資訊區塊
+window.onEdchwStatusChange = function() {
+  const status = document.getElementById('edchw-status').value;
+  const loanSection   = document.getElementById('edchw-loan-section');
+  const repairSection = document.getElementById('edchw-repair-section');
+  if (loanSection)   loanSection.style.display   = status === '借出'   ? 'block' : 'none';
+  if (repairSection) repairSection.style.display = status === '維修中' ? 'block' : 'none';
+};
+
+window.onPeriStatusChange = function() {
+  const status = document.getElementById('peri-status').value;
+  const locationLabel = document.getElementById('peri-location-label');
+  const locationEl = document.getElementById('peri-location');
+  const loanSection   = document.getElementById('peri-loan-section');
+  const repairSection = document.getElementById('peri-repair-section');
+
+  // 重置位置標籤
+  if (locationLabel) { locationLabel.textContent = '位置'; locationLabel.classList.remove('required'); }
+  if (locationEl) locationEl.placeholder = '例：01F-B101';
+
+  // 借出區塊
+  if (loanSection)   loanSection.style.display   = status === '借出'   ? 'block' : 'none';
+  // 維修區塊
+  if (repairSection) repairSection.style.display = status === '維修中' ? 'block' : 'none';
+
+  // 使用中：位置必填、借出時清空位置
+  if (status === '使用中') {
+    if (locationLabel) { locationLabel.textContent = '位置（POS機號）'; locationLabel.classList.add('required'); }
+    if (locationEl) locationEl.placeholder = '請填寫POS機號，例：A00001';
+  }
+  // 借出或維修中：清空位置欄位
+  if ((status === '借出' || status === '維修中') && locationEl) locationEl.value = '';
+};
+
+// 入庫日期：僅接受4碼數字輸入（MMDD），只過濾非數字字元，年份於儲存時自動補上
+window.formatInboundDateInput = function(el) {
+  el.value = el.value.replace(/[^0-9]/g, '').slice(0, 4);
+};
+
+// 將 MMDD 轉為完整日期字串 YYYY-MM-DD（以當下年份補上）
+// 依電腦本地時區取 YYYY-MM-DD（toISOString 是 UTC，台灣早上 8 點前會少一天）
+function localDate(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+
+function mmddToFullDate(mmdd) {
+  if (!mmdd || mmdd.length !== 4) return '';
+  const mm = mmdd.slice(0, 2);
+  const dd = mmdd.slice(2, 4);
+  const year = new Date().getFullYear();
+  const full = `${year}-${mm}-${dd}`;
+  return full > localDate() ? `${year-1}-${mm}-${dd}` : full;
+}
+
+// 將完整日期字串 YYYY-MM-DD 轉回 MMDD 供輸入框顯示（編輯既有資料用）
+function fullDateToMMDD(dateStr) {
+  if (!dateStr) return '';
+  const s = String(dateStr).slice(0, 10); // 處理可能的 Firestore timestamp 物件已先轉字串的情況
+  const parts = s.split('-');
+  if (parts.length !== 3) return '';
+  return parts[1] + parts[2];
+}
+
+
+window.formatIPInput = function(el) {
+  let v = el.value;
+  // 只保留數字與小數點
+  v = v.replace(/[^0-9.]/g, '');
+  // 不允許連續兩個以上小數點
+  v = v.replace(/\.{2,}/g, '.');
+  // 分割成左右兩段，各限 3 位數
+  const parts = v.split('.');
+  const left  = parts[0].slice(0, 3);
+  if (parts.length >= 2) {
+    const right = parts[1].slice(0, 3);
+    v = left + '.' + right;
+  } else {
+    v = left;
+  }
+  el.value = v;
+};
+
+// IP位址（EDC刷卡機）：強制完整 IPv4 格式 XXX.XXX.XXX.XXX，每段 0-255
+window.formatIPv4Input = function(el) {
+  let v = el.value;
+  // 只保留數字與小數點
+  v = v.replace(/[^0-9.]/g, '');
+  // 不允許連續兩個以上小數點
+  v = v.replace(/\.{2,}/g, '.');
+  // 最多分成4段，每段最多3位數字
+  let parts = v.split('.').slice(0, 4).map(p => p.slice(0, 3));
+  // 每段數值不可超過255
+  parts = parts.map(p => {
+    if (p === '') return p;
+    const n = parseInt(p, 10);
+    return n > 255 ? '255' : p;
+  });
+  el.value = parts.join('.');
+};
+
+// ── Firebase Config ──
+function loadFBConfig() {
+  // 優先使用硬寫設定（有填 projectId 才算有效）
+  if (USE_HARDCODED) return HARDCODED_FB_CONFIG;
+  // 其次讀 localStorage（從設定頁面儲存的）
+  try { return JSON.parse(localStorage.getItem('oms_fb_config') || 'null'); } catch { return null; }
+}
+function saveFBConfig(cfg) {
+  localStorage.setItem('oms_fb_config', JSON.stringify(cfg));
+}
+
+
+function setFBStatus(ok, err) {
+  const dot = document.getElementById('fb-dot');
+  const txt = document.getElementById('fb-status-txt');
+  dot.className = 'dot ' + (ok ? 'connected' : 'error');
+  if (ok) {
+    txt.textContent = USE_HARDCODED ? 'Firebase 已連線（內建設定）' : 'Firebase 已連線';
+  } else {
+    txt.textContent = 'LocalStorage 模式（Firebase 未設定或連線失敗）';
+    txt.title = err || '';
+  }
+}
+
+// ── Data Layer ──
+async function getData(type) {
+  if (useFirebase && db) {
+    try {
+      // 不用 orderBy 查詢：orderBy 會自動排除缺少該欄位的文件
+      // （例如直接在 Firebase Console 手動新增、未經表單產生 createdAt 的資料）
+      const snap = await getDocs(collection(db, COLLECTIONS[type]));
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      // 改為前端排序：有 createdAt 的依時間新到舊；沒有的排最後
+      list.sort((a, b) => {
+        const ta = a.createdAt?.seconds ? a.createdAt.seconds * 1000 : (a.createdAt ? new Date(a.createdAt).getTime() : 0);
+        const tb = b.createdAt?.seconds ? b.createdAt.seconds * 1000 : (b.createdAt ? new Date(b.createdAt).getTime() : 0);
+        return tb - ta;
+      });
+      return list;
+    } catch (e) {
+      console.error(`getData(${type}) Firestore 讀取失敗，改用 LocalStorage：`, e.code, e.message);
+      showToast(`⚠️ 讀取 ${type} 資料失敗，暫用本機備援資料`, 'error');
+      return lsGet(LOCAL_KEYS[type]);
+    }
+  }
+  return lsGet(LOCAL_KEYS[type]);
+}
+
+function cloudError(e) {
+  console.error(e);
+  return new Error(`雲端寫入失敗（${e.code || e.message}），資料未儲存`);
+}
+
+async function addData(type, record) {
+  if (useFirebase && db) {
+    try {
+      const ref = await addDoc(collection(db, COLLECTIONS[type]), { ...record, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+      return ref.id;
+    } catch (e) { throw cloudError(e); }
+  }
+  return lsAdd(LOCAL_KEYS[type], record);
+}
+
+async function updateData(type, id, updates) {
+  if (useFirebase && db) {
+    try { await updateDoc(doc(db, COLLECTIONS[type], id), { ...updates, updatedAt: serverTimestamp() }); return; }
+    catch (e) { throw cloudError(e); }
+  }
+  lsUpdate(LOCAL_KEYS[type], id, updates);
+}
+
+async function deleteData(type, id) {
+  if (useFirebase && db) {
+    try { await deleteDoc(doc(db, COLLECTIONS[type], id)); return; }
+    catch (e) { throw cloudError(e); }
+  }
+  lsDelete(LOCAL_KEYS[type], id);
+}
+
+// 僅存本機時的提示文字
+const localNote = () => useFirebase ? '' : '（僅存本機，未同步雲端）';
+
+async function addLog(entry) {
+  try { await addData('log', { ...entry, by: auth.currentUser?.email || '' }); }
+  catch (e) { showToast('異動紀錄寫入雲端失敗，請記下本次異動', 'error'); }
+  refreshLogBadge();
+}
+
+// ── Page Navigation ──
+// ══════════════════════════════════════════
+//  密碼驗證（SHA-256 雜湊，Web Crypto API）
+window.doLogin = async function() {
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pwd = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  const fail = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+  if (!email || !pwd) return fail('請輸入 Email 與密碼');
+  try { await auth.signInWithEmailAndPassword(email, pwd); errEl.style.display = 'none'; }
+  catch (e) { fail('登入失敗，請確認 Email 與密碼（' + e.code + '）'); }
+};
+
+window.doLogout = async function() {
+  if (!confirm('確定要登出嗎？兩個系統會一起登出。')) return;
+  await auth.signOut();
+  location.reload();
+};
+
+
+// ── Status Badge ──
+function statusBadge(s) {
+  const map = {
+    '使用中': 'badge-active', '庫存': 'badge-stock', '備機': 'badge-standby', '借出': 'badge-standby',
+    '啟用': 'badge-enabled', '停用': 'badge-disabled-red',
+    '維修中': 'badge-repair', '待報廢': 'badge-pending', '已報廢': 'badge-retire',
+    '待退回': 'badge-pending', '已退回': 'badge-retire',
+    '停用': 'badge-disabled', '遺失': 'badge-retire', '調撥中': 'badge-transfer', '驗收中': 'badge-transfer'
+  };
+  return `<span class="badge ${map[s] || 'badge-disabled'}">${s || '—'}</span>`;
+}
+
+function fmtDate(v) {
+  if (!v) return '—';
+  if (typeof v === 'object' && v.seconds) return new Date(v.seconds*1000).toLocaleDateString('zh-TW');
+  return String(v).slice(0,10);
+}
+
+function fmtTime(v) {
+  if (!v) return '—';
+  if (typeof v === 'object' && v.seconds) return new Date(v.seconds*1000).toLocaleString('zh-TW');
+  return new Date(v).toLocaleString('zh-TW');
+}
+
+// ── Dashboard ──
+async function refreshDashboard() {
+  const cfg = loadFBConfig();
+  document.getElementById('config-warning').style.display = cfg ? 'none' : 'flex';
+
+  const [posList, edcList, periList, logList, edchwList] = await Promise.all([
+    getData('pos'), getData('edc'), getData('peri'), getData('log'), getData('edchw')
+  ]);
+
+  // ── 統計數字 ──
+  document.getElementById('stat-pos').textContent = posList.length;
+  document.getElementById('stat-edc').textContent = edcList.length;
+  document.getElementById('stat-peri').textContent = periList.length;
+  const active = posList.filter(p => p.status === '啟用').length;
+  document.getElementById('stat-active').textContent = active;
+  const issue = [...edchwList, ...periList].filter(r => ['維修中','待報廢','遺失'].includes(r.status)).length;
+  document.getElementById('stat-issue').textContent = issue;
+
+  // ── 硬體設備使用狀況 ──
+  const periStatsEl = document.getElementById('dashboard-peri-stats');
+
+  // 僅取「正式機」EDC（purpose === '正式機'）
+  const formalEDC = edchwList.filter(e => (e.purpose || '正式機') === '正式機');
+  // POS 硬體設備（peri）全部納入
+  const formalPeri = periList;
+
+  // 統計函式
+  const statRow = (list) => ({
+    total:  list.length,
+    inuse:  list.filter(x => x.status === '使用中').length,
+    stock:  list.filter(x => x.status === '庫存').length,
+    loan:   list.filter(x => x.status === '借出').length,
+    repair: list.filter(x => x.status === '維修中').length,
+    retire: list.filter(x => x.status === '已報廢').length,
+  });
+
+  // 建立分組結構
+  const groups = [];
+
+  // 1. POS主機：先加父層標題，再依機型展開子項
+  const POS_TYPES = ['POS主機', 'mPOS'];
+  const posMainItems = formalPeri.filter(p => POS_TYPES.includes(p.dev_type));
+  if (posMainItems.length > 0) {
+    groups.push({ label: 'POS', header: true, ...statRow(posMainItems) });
+    POS_TYPES.forEach(t => {
+      const items = posMainItems.filter(p => p.dev_type === t);
+      [...new Set(items.map(p => p.model_no || '未知'))].sort().forEach(m => {
+        const sub = items.filter(p => (p.model_no || '未知') === m);
+        groups.push({ label: `${t} · ${m}`, indent: true, ...statRow(sub) });
+      });
+    });
+  }
+
+  // 2. 其他硬體設備類型（排除POS主機）
+  const otherPeriTypes = [...new Set(
+    formalPeri.filter(p => !POS_TYPES.includes(p.dev_type)).map(p => p.dev_type || '其他')
+  )].sort();
+  otherPeriTypes.forEach(t => {
+    const items = formalPeri.filter(p => (p.dev_type || '其他') === t);
+    groups.push({ label: t, indent: false, ...statRow(items) });
+  });
+
+  // 3. EDC刷卡機：先加父層標題，再依收單行細分
+  if (formalEDC.length > 0) {
+    groups.push({ label: 'EDC刷卡機', header: true, ...statRow(formalEDC) });
+    const edcChixin  = formalEDC.filter(e => e.acquirer_bank === '中信');
+    const edcLianxin = formalEDC.filter(e => e.acquirer_bank === '聯信');
+    const edcOther   = formalEDC.filter(e => e.acquirer_bank !== '中信' && e.acquirer_bank !== '聯信');
+    if (edcChixin.length > 0)
+      groups.push({ label: 'EDC刷卡機 · 中信', indent: true, ...statRow(edcChixin) });
+    if (edcLianxin.length > 0)
+      groups.push({ label: 'EDC刷卡機 · 聯信', indent: true, ...statRow(edcLianxin) });
+    if (edcOther.length > 0)
+      groups.push({ label: 'EDC刷卡機 · 其他', indent: true, ...statRow(edcOther) });
+  }
+
+  // 整體合計
+  const allItems = [...formalPeri, ...formalEDC];
+  const totals = statRow(allItems);
+
+  const tdR = (val, color, bold) => `<td style="text-align:right;padding:6px 8px;font-size:15px;color:${color};font-weight:${bold?'700':'500'}">${val||0}</td>`;
+
+  let html = `
+  <table style="width:100%;border-collapse:collapse;font-size:15px;margin-bottom:6px">
+    <thead>
+      <tr style="border-bottom:2px solid var(--border)">
+        <th style="text-align:left;padding:5px 8px 8px 0;font-size:13px;font-weight:600;color:var(--text-muted);white-space:nowrap">設備類型 / 機型</th>
+        <th style="padding:5px 0 8px 8px;min-width:70px"></th>
+        <th style="text-align:right;padding:5px 8px 8px;font-size:13px;font-weight:700;color:#2E8B57;white-space:nowrap">使用中</th>
+        <th style="text-align:right;padding:5px 8px 8px;font-size:13px;font-weight:700;color:#2060A8;white-space:nowrap">庫存</th>
+        <th style="text-align:right;padding:5px 8px 8px;font-size:13px;font-weight:700;color:#6040A0;white-space:nowrap">借出</th>
+        <th style="text-align:right;padding:5px 8px 8px;font-size:13px;font-weight:700;color:#C07010;white-space:nowrap">維修中</th>
+        <th style="text-align:right;padding:5px 0 8px 8px;font-size:13px;font-weight:700;color:var(--text-muted);white-space:nowrap">總計</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  groups.forEach(g => {
+    const pct = g.total ? Math.round(g.inuse / g.total * 100) : 0;
+    let labelStyle, prefix;
+    if (g.header) {
+      labelStyle = 'padding:8px 8px 6px 0;font-size:15px;font-weight:700;color:var(--text-pri);white-space:nowrap;border-top:2px solid var(--border)';
+      prefix = '';
+    } else if (g.indent) {
+      labelStyle = 'padding:5px 8px 5px 20px;font-size:14px;color:var(--text-sec);white-space:nowrap';
+      prefix = '└ ';
+    } else {
+      labelStyle = 'padding:6px 8px 6px 0;font-size:15px;font-weight:600;color:var(--text-pri);white-space:nowrap';
+      prefix = '';
+    }
+    const rowBorder = g.header ? '' : 'border-bottom:1px solid #F4F5F7';
+    html += `<tr style="${rowBorder}">
+      <td style="${labelStyle}">${prefix}${g.label}</td>
+      <td style="padding:4px 8px${g.header ? ';border-top:2px solid var(--border)' : ''}">
+        <div style="height:6px;background:#F0F2F5;border-radius:3px;overflow:hidden;min-width:50px">
+          <div style="height:100%;width:${pct}%;background:#2E8B57;border-radius:3px"></div>
+        </div>
+      </td>
+      ${tdR(g.inuse,'#2E8B57', g.header)}
+      ${tdR(g.stock,'#2060A8', g.header)}
+      ${tdR(g.loan,'#6040A0', g.header)}
+      ${tdR(g.repair,'#C07010', g.header)}
+      ${tdR(g.total,'var(--text-muted)', g.header)}
+    </tr>`;
+  });
+
+  // 合計列
+  const totPct = totals.total ? Math.round(totals.inuse/totals.total*100) : 0;
+  html += `<tr style="border-top:2px solid var(--border);background:#F8F9FB">
+    <td style="padding:7px 8px 7px 0;font-size:15px;font-weight:700;color:var(--text-pri)">合計</td>
+    <td style="padding:7px 8px">
+      <div style="height:7px;background:#E0E3E8;border-radius:3px;overflow:hidden;min-width:50px">
+        <div style="height:100%;width:${totPct}%;background:#2E8B57;border-radius:3px"></div>
+      </div>
+    </td>
+    ${tdR(totals.inuse,'#2E8B57',true)}
+    ${tdR(totals.stock,'#2060A8',true)}
+    ${tdR(totals.loan,'#6040A0',true)}
+    ${tdR(totals.repair,'#C07010',true)}
+    <td style="text-align:right;padding:7px 0 7px 8px;font-size:15px;font-weight:700;color:var(--text-pri)">${totals.total}</td>
+  </tr>`;
+
+  html += `</tbody></table>`;
+  periStatsEl.innerHTML = html;
+
+  // ── 大樓構圖 ──
+  renderBuildingMap(posList);
+
+  // ── 最近異動紀錄 ──
+  const recentEl = document.getElementById('dashboard-recent-logs');
+  const recent = logList.slice(0, 8);
+  if (recent.length === 0) {
+    recentEl.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>尚無異動紀錄</p></div>';
+  } else {
+    const typeLabel = { POS:'POS收銀機', EDC:'POS-EDC關聯', PERI:'POS硬體設備', EDCHW:'EDC刷卡機' };
+    const actionLabel = { CREATE:'新增', UPDATE:'修改', STATUS:'狀態異動', DELETE:'刪除' };
+    let html = '';
+    recent.forEach(l => {
+      html += `<div style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid #F0F2F5">
+        <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${fmtTime(l.createdAt).slice(0,16)}</span>
+        <span class="badge badge-stock" style="flex-shrink:0;font-size:10px">${typeLabel[l.entity_type]||l.entity_type}</span>
+        <span style="font-size:12px;color:var(--text-sec);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${actionLabel[l.change_type]||l.change_type}：${l.entity_key||''}</span>
+      </div>`;
+    });
+    recentEl.innerHTML = html;
+  }
+}
+
+// ── 大樓構圖 ──
+function renderBuildingMap(posList) {
+  const el = document.getElementById('dashboard-building-map');
+  if (!el) return;
+  const fc = {};
+  posList.forEach(p => { if (p.status === '啟用' && p.floor) fc[p.floor] = (fc[p.floor]||0)+1; });
+  const lbl = f => { const n=fc[f]||0; return n>0 ? n+' 台' : '—'; };
+  const has = f => (fc[f]||0)>0;
+  const mc = '#2e9e6a'; // 購物中心色
+  const bc = '#1e5fa0'; // 大樓色
+
+  const pill = (floor, color) => {
+    const n = has(floor);
+    const bg = n ? color : 'rgba(255,255,255,0.7)';
+    const fg = n ? '#fff' : '#666';
+    return `<span style="display:inline-block;padding:2px 10px;border-radius:10px;font-size:13px;font-weight:${n?'600':'400'};background:${bg};color:${fg};border:1px solid ${color};white-space:nowrap">${lbl(floor)}</span>`;
+  };
+
+  // 各樓層各機型數量（僅啟用中）
+  const floorModels = {};
+  posList.forEach(p => {
+    if (p.status === '啟用' && p.floor && p.model) {
+      if (!floorModels[p.floor]) floorModels[p.floor] = {};
+      floorModels[p.floor][p.model] = (floorModels[p.floor][p.model] || 0) + 1;
+    }
+  });
+
+  const modelTag = (floor) => {
+    const m = floorModels[floor];
+    if (!m) return '';
+    return Object.entries(m)
+      .map(([model, cnt]) => `<span style="font-size:11px;color:#555;background:#f0f0f0;padding:1px 5px;border-radius:3px;white-space:nowrap">${model}:${cnt}</span>`)
+      .join(' ');
+  };
+
+  const mallRow = (label, floor) => {
+    const tags = modelTag(floor);
+    return `<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:3px 0;flex-wrap:wrap">
+      ${tags ? `<div style="display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end">${tags}</div>` : ''}
+      ${pill(floor, mc)}
+      <span style="font-size:13px;color:#444;min-width:36px;text-align:right">${label}</span>
+    </div>`;
+  };
+
+  const bldRow = (label, floor) => {
+    const tags = modelTag(floor);
+    return `<div style="display:flex;align-items:center;gap:6px;padding:3px 0;flex-wrap:wrap">
+      <span style="font-size:13px;color:#444;min-width:36px">${label}</span>
+      ${pill(floor, bc)}
+      ${tags ? `<div style="display:flex;gap:3px;flex-wrap:wrap">${tags}</div>` : ''}
+    </div>`;
+  };
+
+  const IMG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAAFoCAMAAABNO5HnAAADAFBMVEUAAADp4MvZ18rdrKTr6+Xpq5vVpLTt2rram7bvjaHse5Ll5MDen5fpppzhZYWOrqmSkpilmaLBhaisiop5rKXr2qayvbrAzce9cY6rbpvy57XW1tD17sPY5NzTdZHo6MLvoraHfolHppo4nI9NdXtbkIZwZoR4TGteP4FtUJNeZ4GFm5ttnJaUsK+TZo2CwbR5mZdokpJFl4dBUnw+MHhxWHh/YYuoc4pkb309jHsrlIguo5MgsaQ+YoRTO5lAQ4kyrJsxsKYprKEjqJtDrp9qvrMxqJtSsKFmtaOCwa1/r6yGe3pVWGc2QnhGRXtTYHhhsKQ+p5pCo5ZOs6Ss1ceOgJJRbItZpJV1o5nk7unuxcqVy7l0hIpv0MVPwrMfo5NOZYVRso5eYX9WdZBMXYAvOm9SUGuEm5l1nadnh4yaWmthi5xplKPE4NT7/Prz9/P37cdeg32YsZzWvp/boJV73dffo3v5onzyo4HwpoL3rYf1no9bcGjwwqj3up33tJL4xp/5zKv51rfy8NChg4HFhYiEZXVwcXCjbHZyUlb04aX1lXb67bP64pwqREn11o7y67T73Izw5Z3h4Zf725Pl5543IDTZzIfv7rtlOVlONjyTRVrtg3EfFigrEie4Zm7xX3gRCSZYID30r3X+7rH+7Kr87rIfDSSCQljq1paQTmHnfnTq6Kn356fzxYjwu4H20I/+8cb87bXu3KT9773+6qaVSk7ibXH2hmbxl37U5K+Yal35iH2iQ1fWdHKnYXCkTl24Tk+yU2KqRln4fm/4cm6vZGKxemjCdHTEWlnHSmH4Z2bUWmja6KvuXmLf5qT6W2KzmnDfv3m5R1/jXmS+qnj5o1/MrXPugGfha1Z4Lk32el7YgV/emGjnpWf70YP7w3L9ynvrUG7JmWLEhWjRf0/924fuV1S6elTKcEzZVFb1bVv8vWeON0z6kF9rJz5sNz+JNjyZTFpYIiQCBCMABClBGyl4MjHulV76tWH8aVObOkH9eU/2a1zxjWcEByiyEzeuAAABAHRSTlMAHQ5jBZvAMfH9/kVKefkkof3+y099/P7//mL/uf//lv9tndT3/////vqyPP/+/rfX//7//f///4X///7///7///////7/5P7//v7/T//p0nm9/9T+///8//z//v///v///////////////////67+cf/////////d/////v////////b////9//+v/+H//9HU8P/7/////v7//9626P//////////8f///////v////////////////v+///////+//7//////vz////////9///////+//+T///////////////////////////////+/7D+////////////6OLrBwi+OgAANQBJREFUeNrs1AWBBTEMANHQQvuZmfybvDWRHs2TMAEBAAAAAAAAAAAAAAAAAAB/npqgBXdBA9F1Icinfa+CfMNYBkG6GEqdCfLNS3VBPid0s9ALwZ8JjQWhf2poEJrQCEL/3NDgdbDRWFRCtxCEbhfaBX8mNLwuCZ0vbDGOHoJcK19vttvdek/qVHY4Ho/bSa+CRNofj6ft+XJZmyCRXU+32ziVXoQgk94fj7E8t3NBqtXrdeifhE5nataVMhI6mVlo/34TOluYELoBW+33n912+8W+XW43C4NxAM8y5lI5HBjz0UmAemlqrKm7MHfX+7+CF+b7+o58e34nV/CP2+QoFhDgBYtqaHNre4cQTdM3MAKcGKGtcCQSUBaiO07YGwICfPhisXgimTLTNJPJRP0QNBeCT8yGcvmCtWsWmWmStG74IGoOfHquUCpbVtkJ2mWapu5DwHNYrVjVaqlW3ybFDzpGwHtio9ZstdudLqWaVnT1EPCeIMZbrVrJcsZoRgjRHCIC3sNiqGq58n1WZK5BT0DAe4Jqvdnts3dDHwI82JXPFv0O5kJOjEal6gbN3g16CHDh2/vVogcGAlzgvYrl2Oc8RAPhfZDOcx6igSD+atFZAQFes6HlKPCeC4HvoFIul/f5z4UwG5bLVmWf/1wIQVcqtXqHakWucyEQ7Pbh4WEgGAwqRzSLAB8jhmFH2q3mMSEajSp+uGDhRIyfOE47R1FNezsnhQsWLgQc68TsmbWz8/X1yWBQidIsRoCHiZmJicW1peDk+pvJUQjaewLGPkO0YxFJUlxBx+TcCAIem4nFJOlQPpRlORB0KS6/gYCn8Jp8+OHiktJoNKo4ggp8ZfGWMCpdOK7q16Wbm13muNW0t7xFBDwj4InY1fV1uVy9uSmU7o77LuYURu71DVhOe8Vnqw33fLRaatZb9Xb74f5o+/6x/9RnTtjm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';
+
+  el.innerHTML = `
+  <div style="display:flex;gap:0;align-items:flex-start">
+
+    <!-- 購物中心欄：靠右，機型標籤在左 -->
+    <div style="flex:1;min-width:0;padding-right:12px">
+      <div style="font-size:13px;font-weight:700;color:#0c5c38;margin-bottom:8px;padding-bottom:4px;border-bottom:2px solid #2e9e6a;text-align:right">購物中心</div>
+      ${mallRow('6F','06')}
+      ${mallRow('5F','05')}
+      ${mallRow('4F','04')}
+      ${mallRow('3F','03')}
+      ${mallRow('2F','02')}
+      ${mallRow('1F','01')}
+      ${mallRow('B1F','B1')}
+      ${mallRow('B2F','B2')}
+    </div>
+
+    <!-- 台北101圖片：中央 -->
+    <div style="flex:0 0 auto;display:flex;justify-content:center;align-items:flex-start">
+      <img src="${IMG}" alt="台北101建築外觀" style="max-height:380px;object-fit:contain;-webkit-mask-image:radial-gradient(ellipse 85% 90% at 50% 50%,#000 60%,transparent 100%);mask-image:radial-gradient(ellipse 85% 90% at 50% 50%,#000 60%,transparent 100%)">
+    </div>
+
+    <!-- 大樓欄：靠左，機型標籤在右 -->
+    <div style="flex:1;min-width:0;padding-left:12px">
+      <div style="font-size:13px;font-weight:700;color:#0c2a5c;margin-bottom:8px;padding-bottom:4px;border-bottom:2px solid #1e5fa0">大樓</div>
+      ${bldRow('89F','89')}
+      ${bldRow('88F','88')}
+      ${bldRow('86F','86')}
+      ${bldRow('85F','85')}
+      <div style="height:8px"></div>
+      ${bldRow('35F','35')}
+      <div style="height:8px"></div>
+      ${bldRow('辦公','Office')}
+      ${bldRow('觀景台','觀景台')}
+    </div>
+
+  </div>
+  <div style="margin-top:10px;display:flex;gap:16px;font-size:11px;color:#888;align-items:center">
+    <span style="display:inline-flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:5px;background:#2e9e6a;display:inline-block"></span>購物中心啟用</span>
+    <span style="display:inline-flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:5px;background:#1e5fa0;display:inline-block"></span>大樓啟用</span>
+    <span style="display:inline-flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:5px;background:rgba(255,255,255,0.7);border:1px solid #aaa;display:inline-block"></span>— = 無啟用設備</span>
+  </div>`;
+}
+
+// ── POS ──
+window.renderPOS = async function() {
+  const list = await getData('pos');
+  const search = document.getElementById('pos-search').value.toLowerCase();
+  const floor = document.getElementById('pos-floor-filter').value;
+  const status = document.getElementById('pos-status-filter').value;
+
+  let filtered = list.filter(r => {
+    const s = [r.machine_no, r.booth_no, r.booth_name, r.ip_addr, r.model].join(' ').toLowerCase();
+    return (!search || s.includes(search)) &&
+           (!floor || r.floor === floor) &&
+           (!status || r.status === status);
+  });
+
+  document.getElementById('pos-count').textContent = `共 ${filtered.length} 筆`;
+  const tbody = document.getElementById('pos-tbody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="12"><div class="empty-state"><div class="empty-icon">🖥️</div><p>無符合條件的POS設備</p></div></td></tr>`;
+    return;
+  }
+  const today = new Date(); today.setHours(0,0,0,0);
+  const endDateCell = (dateStr) => {
+    if (!dateStr) return '<td style="color:var(--text-muted)">—</td>';
+    const d = new Date(dateStr); d.setHours(0,0,0,0);
+    const diffDays = Math.ceil((d - today) / 86400000);
+    // 距今 ≤30 天，或已是當月份（同年同月）
+    const sameMonth = d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth();
+    const urgent = diffDays <= 30 || sameMonth;
+    const style = urgent ? 'color:#C0392B;font-weight:600' : '';
+    return `<td style="${style}">${fmtDate(dateStr)}</td>`;
+  };
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td><span class="num-chip">${r.machine_no||'—'}</span></td>
+      <td>${r.model||'—'}</td>
+      <td>${r.floor||'—'}</td>
+      <td>${r.booth_no||'—'}</td>
+      <td>${r.booth_name||'—'}</td>
+      <td><span class="num-chip">${r.ip_addr||'—'}</span></td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${r.is_central_collect==='true'||r.is_central_collect===true ? '✅' : '—'}</td>
+      <td>${fmtDate(r.start_date)}</td>
+      ${endDateCell(r.end_date)}
+      <td><button class="btn btn-outline btn-sm" onclick="openTopoModal('${jsArg(r.id)}','${jsArg(r.machine_no||'')}','${jsArg(r.booth_name||'')}')">🔗 拓樸圖</button></td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editRecord('pos','${jsArg(r.id)}')">編輯</button>
+        <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="deleteRecord('pos','${jsArg(r.id)}','${jsArg(r.machine_no)}')">刪除</button>
+      </td>
+    </tr>`).join('');
+};
+
+// ── EDC ──
+// 排序狀態
+let edcSortKey = '';
+let edcSortAsc = true;
+
+// ── POS-EDC 異動紀錄 Modal ──
+// ── 設備拓樸圖 ──
+window.openTopoModal = async function(posId, machineNo, boothName) {
+  document.getElementById('topo-modal-title').textContent = `設備拓樸圖 — ${machineNo}${boothName ? ' · '+boothName : ''}`;
+  const topoContent = document.getElementById('topo-content');
+  topoContent.innerHTML = '<div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div>';
+  document.getElementById('modal-topo').classList.add('show');
+
+  const [periList, edcList, edchwList, posList] = await Promise.all([
+    getData('peri'), getData('edc'), getData('edchw'), getData('pos')
+  ]);
+
+  const posRecord = posList.find(p => p.id === posId) || {};
+
+  // 找此POS機號關聯的周邊設備（位置欄位 = 機號）
+  const myPeri = periList.filter(p => p.location === machineNo);
+  // 找此POS關聯的TID（POS-EDC關聯）
+  const myEdc  = edcList.filter(e => e.pos_machine_no === machineNo);
+  // 從TID找EDC刷卡機主檔
+  const myEdcHw = myEdc.map(e => edchwList.find(h => h.tid === e.tid)).filter(Boolean);
+
+  // 狀態→CSS class
+  const sClass = (status) => {
+    if (!status || status === '庫存') return 's-none';
+    if (status === '使用中' || status === '啟用') return 's-on';
+    if (status === '維修中') return 's-rep';
+    if (['停用','已報廢','遺失'].includes(status)) return 's-err';
+    return 's-none';
+  };
+
+  // 取第一筆符合設備類型的周邊設備
+  const getPeri = (type) => myPeri.filter(p => p.dev_type === type);
+
+  // 節點定義：位置 left%, top%, icon, label, data
+  const W = 820, H = 500, cx = W/2, cy = H/2;
+
+  // 各方向的設備群組
+  const topoGroups = [
+    { dir:'top',   items: getPeri('發票機'),    icon:'fa-print',         label:'發票機',   emoji:'🖨' },
+    { dir:'right1',items: getPeri('感應讀卡機'), icon:'fa-wifi',          label:'感應讀卡機',emoji:'📡' },
+    { dir:'right2',items: myEdcHw,              icon:'fa-credit-card',   label:'刷卡機',   emoji:'💳' },
+    { dir:'left',  items: getPeri('UPS'),        icon:'fa-battery-full',  label:'UPS',      emoji:'🔋' },
+    { dir:'bottom1',items: getPeri('掃描器'),    icon:'fa-barcode',       label:'掃描器',   emoji:'📷' },
+    { dir:'bottom2',items: getPeri('悠遊卡機'),  icon:'fa-id-card',       label:'悠遊卡機', emoji:'💳' },
+  ];
+
+  // 位置映射
+  const positions = {
+    top:     { x: cx,       y: 80  },
+    right1:  { x: cx+230,   y: cy-80 },
+    right2:  { x: cx+230,   y: cy+80 },
+    left:    { x: cx-230,   y: cy   },
+    bottom1: { x: cx-110,   y: cy+185 },
+    bottom2: { x: cx+110,   y: cy+185 },
+  };
+
+  // SVG 連接線
+  let svgLines = `<svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" xmlns="http://www.w3.org/2000/svg">`;
+  topoGroups.forEach(g => {
+    if (g.items.length === 0) return;
+    const pos = positions[g.dir];
+    const sc = sClass(g.items[0]?.status);
+    const color = sc==='s-on'?'#27AE60': sc==='s-rep'?'#E67E22': sc==='s-err'?'#E74C3C': '#C8CDD2';
+    const pct = (v, total) => `${v/total*100}%`;
+    svgLines += `<line x1="${pct(cx,W)}" y1="${pct(cy,H)}" x2="${pct(pos.x,W)}" y2="${pct(pos.y,H)}"
+      stroke="${color}" stroke-width="2" stroke-dasharray="${sc==='s-none'?'6 4':'0'}" opacity="0.7"/>`;
+  });
+  svgLines += `</svg>`;
+
+  // 建立節點 HTML
+  const makeNode = (g) => {
+    const pos = positions[g.dir];
+    const hasItems = g.items.length > 0;
+    const sc = hasItems ? sClass(g.items[0]?.status) : 's-none';
+    const model = hasItems ? (g.items[0]?.model_no || g.items[0]?.model || '') : '';
+    const assetNo = hasItems ? (g.items[0]?.asset_no || '') : '';
+    const statusText = hasItems ? (g.items[0]?.status || '庫存') : '未安裝';
+    const count = g.items.length > 1 ? ` ×${g.items.length}` : '';
+    const dataAttr = encodeURIComponent(JSON.stringify(g.items));
+    return `<div class="topo-node" style="left:${pos.x/W*100}%;top:${pos.y/H*100}%;transform:translate(-50%,-50%)"
+      onclick="showTopoDetail(this,'${g.label}',decodeURIComponent('${dataAttr.replace(/'/g,'%27')}'))">
+      <div class="topo-card ${sc}">
+        <div class="topo-icon ${sc}">${g.emoji}</div>
+        <div class="topo-name">${g.label}${count}</div>
+        <div class="topo-sub">${hasItems ? model : '未安裝'}</div>
+        ${assetNo ? `<div class="topo-sub" style="color:var(--text-muted);font-size:9px">${assetNo}</div>` : ''}
+      </div>
+      <div style="font-size:10px;color:${sc==='s-on'?'#27AE60':sc==='s-rep'?'#E67E22':sc==='s-err'?'#E74C3C':'#889'}">${statusText}</div>
+    </div>`;
+  };
+
+  // POS主機節點：從硬體設備主檔查詢對應的資產編號
+  const posHwRecord = periList.find(p => p.dev_type === 'POS主機' && p.location === machineNo);
+  const posAssetNo  = posHwRecord?.asset_no || '';
+  const posStatus = posRecord.status || '啟用';
+  const posSc = sClass(posStatus);
+  const posNode = `<div class="topo-node center" style="left:50%;top:50%;transform:translate(-50%,-50%)"
+    onclick="showTopoDetail(this,'POS主機',decodeURIComponent('${encodeURIComponent(JSON.stringify([{ ...posRecord, asset_no: posAssetNo }])).replace(/'/g,'%27')}'))">
+    <div class="topo-card ${posSc}">
+      <div class="topo-icon ${posSc}">🖥️</div>
+      <div class="topo-name">${machineNo}</div>
+      <div class="topo-sub">${posRecord.model||''} ${posRecord.booth_name||''}</div>
+      ${posAssetNo ? `<div class="topo-sub" style="font-size:9px;color:var(--text-muted)">${posAssetNo}</div>` : ''}
+      <div style="font-size:11px;margin-top:2px;color:${posSc==='s-on'?'#27AE60':'#889'}">${posStatus}</div>
+    </div>
+  </div>`;
+
+  // 詳細資料面板
+  const detailPanel = `<div class="topo-detail" id="topo-detail">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h4 id="topo-detail-title" style="font-size:13px;font-weight:700;margin:0;color:var(--text-pri)">—</h4>
+      <button style="background:none;border:none;cursor:pointer;font-size:14px;color:#889" onclick="document.getElementById('topo-detail').classList.remove('show')">✕</button>
+    </div>
+    <div id="topo-detail-body"></div>
+  </div>`;
+
+  // 圖例
+  const legend = `<div class="topo-legend">
+    <div class="topo-li"><div class="topo-dot" style="background:#27AE60"></div>在線</div>
+    <div class="topo-li"><div class="topo-dot" style="background:#E67E22"></div>維修中</div>
+    <div class="topo-li"><div class="topo-dot" style="background:#E74C3C"></div>異常</div>
+    <div class="topo-li"><div class="topo-dot" style="background:#C8CDD2"></div>未安裝</div>
+  </div>`;
+
+  topoContent.innerHTML = `<div class="topo-wrap" style="position:relative;width:820px;max-width:100%;height:500px;margin:0 auto">
+    ${svgLines}
+    ${posNode}
+    ${topoGroups.map(makeNode).join('')}
+    ${detailPanel}
+    ${legend}
+  </div>`;
+};
+
+window.showTopoDetail = function(node, label, jsonStr) {
+  const items = JSON.parse(jsonStr);
+  const panel = document.getElementById('topo-detail');
+  document.getElementById('topo-detail-title').textContent = label;
+  const fieldMap = {
+    machine_no:'機號', asset_no:'資產編號', model:'機型', model_no:'型號', serial_no:'S/N',
+    floor:'樓層', booth_name:'櫃名', ip_addr:'IP', status:'狀態',
+    mid:'MID', tid:'TID', acquirer_bank:'收單行',
+    inbound_date:'入庫日', location:'位置', remark:'備註'
+  };
+  let html = '';
+  items.forEach((item, idx) => {
+    if (items.length > 1) html += `<div style="font-size:11px;font-weight:600;color:#889;margin:${idx>0?'10px':'0'} 0 4px">第 ${idx+1} 筆</div>`;
+    Object.entries(fieldMap).forEach(([k,v]) => {
+      if (item[k]) html += `<div class="topo-dr"><span class="topo-dk">${v}</span><span class="topo-dv">${item[k]}</span></div>`;
+    });
+  });
+  if (!html) html = '<div style="color:#889;font-size:12px">無詳細資料</div>';
+  document.getElementById('topo-detail-body').innerHTML = html;
+  panel.classList.add('show');
+};
+
+window.openEDCLogModal = async function(recordId, posMachineNo, tid) {
+  const isAll = !recordId;
+  const title = isAll
+    ? 'POS-EDC 關聯異動紀錄（全部）'
+    : `POS-EDC 異動紀錄 — POS：${posMachineNo}  TID：${tid}`;
+  document.getElementById('edc-log-modal-title').textContent = title;
+  document.getElementById('edc-log-content').innerHTML =
+    '<div class="empty-state"><div class="empty-icon">⏳</div><p>載入中…</p></div>';
+  document.getElementById('modal-edc-log').classList.add('show');
+
+  const logs = await getData('log');
+  let filtered = logs.filter(l => l.entity_type === 'EDC');
+  if (!isAll && recordId) {
+    // 依 entity_key 過濾（entity_key 為 tid 或 POS:機號，取聯集）
+    filtered = filtered.filter(l =>
+      l.entity_key === tid ||
+      l.entity_key === `POS:${posMachineNo}` ||
+      (l.entity_key && l.entity_key.includes(tid))
+    );
+  }
+
+  if (filtered.length === 0) {
+    document.getElementById('edc-log-content').innerHTML =
+      '<div class="empty-state"><div class="empty-icon">📋</div><p>尚無異動紀錄</p></div>';
+    return;
+  }
+
+  const actionLabel = { CREATE:'🆕 新增', UPDATE:'✏️ 修改', STATUS:'🔄 狀態異動', DELETE:'🗑 刪除' };
+  let html = `<table style="width:100%;border-collapse:collapse;font-size:13px">
+    <thead style="background:#F8F9FB">
+      <tr>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-sec);border-bottom:1px solid var(--border);white-space:nowrap">異動時間</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-sec);border-bottom:1px solid var(--border)">異動類型</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-sec);border-bottom:1px solid var(--border)">對象識別</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-sec);border-bottom:1px solid var(--border)">說明</th>
+        <th style="padding:9px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--text-sec);border-bottom:1px solid var(--border)">操作人員</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  filtered.forEach(l => {
+    // 若有 before_snapshot，顯示異動前簡要比對
+    let detail = l.change_reason || '—';
+    if (l.before_snapshot) {
+      try {
+        const before = JSON.parse(l.before_snapshot);
+        const changes = [];
+        if (before.status && l.change_reason?.includes('→')) changes.push(l.change_reason);
+        if (changes.length) detail = changes.join('；');
+      } catch {}
+    }
+    html += `<tr style="border-bottom:1px solid #F0F2F5">
+      <td style="padding:9px 14px;white-space:nowrap;font-size:12px;color:var(--text-muted)">${fmtTime(l.createdAt)}</td>
+      <td style="padding:9px 14px">${actionLabel[l.change_type]||l.change_type}</td>
+      <td style="padding:9px 14px"><span class="num-chip">${l.entity_key||'—'}</span></td>
+      <td style="padding:9px 14px;font-size:12px;color:var(--text-sec);max-width:260px">${detail}</td>
+      <td style="padding:9px 14px;font-size:12px">${l.operator||'系統'}</td>
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+  document.getElementById('edc-log-content').innerHTML = html;
+};
+
+window.sortEDCTable = function(key) {
+  if (edcSortKey === key) {
+    edcSortAsc = !edcSortAsc;
+  } else {
+    edcSortKey = key;
+    edcSortAsc = true;
+  }
+  // 更新表頭箭頭樣式
+  document.querySelectorAll('#edc-table th[data-key]').forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+    const arrow = th.querySelector('.sort-arrow');
+    if (th.dataset.key === key) {
+      th.classList.add(edcSortAsc ? 'sort-asc' : 'sort-desc');
+      if (arrow) arrow.textContent = edcSortAsc ? '↑' : '↓';
+    } else {
+      if (arrow) arrow.textContent = '⇅';
+    }
+  });
+  renderEDC();
+};
+
+window.renderEDC = async function() {
+  const list = await getData('edc');
+  const edcHwList = await getData('edchw');
+  const posList = await getData('pos');  // 查詢 POS 主檔取得櫃名
+  const search = document.getElementById('edc-search').value.toLowerCase();
+  const status = document.getElementById('edc-status-filter').value;
+
+  let filtered = list.filter(r => {
+    const s = [r.pos_machine_no, r.tid].join(' ').toLowerCase();
+    return (!search || s.includes(search)) && (!status || r.status === status);
+  });
+
+  // 套用排序（支援 booth_name 需先 join POS 資料）
+  if (edcSortKey) {
+    filtered = filtered.map(r => {
+      const pos = posList.find(p => p.machine_no === r.pos_machine_no) || {};
+      return { ...r, _booth_name: pos.booth_name || '' };
+    });
+    filtered.sort((a, b) => {
+      const key = edcSortKey === 'booth_name' ? '_booth_name' : edcSortKey;
+      const va = String(a[key] || '');
+      const vb = String(b[key] || '');
+      return edcSortAsc ? va.localeCompare(vb, 'zh-Hant') : vb.localeCompare(va, 'zh-Hant');
+    });
+  }
+
+  document.getElementById('edc-count').textContent = `共 ${filtered.length} 筆`;
+  const tbody = document.getElementById('edc-tbody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="13"><div class="empty-state"><div class="empty-icon">🔗</div><p>無符合條件的關聯資料</p></div></td></tr>`;
+    return;
+  }
+
+  const tidChip = val => val
+    ? `<span class="tid-chip">${val}</span>`
+    : `<span style="color:var(--text-muted)">—</span>`;
+
+  tbody.innerHTML = filtered.map(r => {
+    const hw = edcHwList.find(h => h.tid === r.tid) || {};
+    const pos = posList.find(p => p.machine_no === r.pos_machine_no) || {};
+    return `<tr>
+      <td><span class="num-chip">${r.pos_machine_no||'—'}</span></td>
+      <td>${pos.booth_name||'—'}</td>
+      <td>${tidChip(r.tid)}</td>
+      <td>${tidChip(hw.bonus_tid)}</td>
+      <td>${tidChip(hw.installment_tid)}</td>
+      <td>${tidChip(hw.unionpay_tid)}</td>
+      <td>${tidChip(hw.ae_tid)}</td>
+      <td>${fmtDate(r.start_date)}</td>
+      <td>${fmtDate(r.end_date)}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td class="status-date">${r.status_change_date ? fmtDate(r.status_change_date) : '—'}</td>
+      <td>${r.special_purpose||'—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editRecord('edc','${jsArg(r.id)}')">編輯</button>
+        <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="deleteRecord('edc','${jsArg(r.id)}','POS:${jsArg(r.pos_machine_no||'')}')">刪除</button>
+        <button class="btn btn-outline btn-sm" onclick="openEDCLogModal('${jsArg(r.id)}','${jsArg(r.pos_machine_no||'')}','${jsArg(r.tid||'')}')">紀錄</button>
+      </td>
+    </tr>`;
+  }).join('');
+};
+
+// ── Peripheral ──
+window.renderPeri = async function() {
+  const list = await getData('peri');
+  const search = document.getElementById('peri-search').value.toLowerCase();
+  const type = document.getElementById('peri-type-filter').value;
+  const status = document.getElementById('peri-status-filter').value;
+
+  let filtered = list.filter(r => {
+    const s = [r.asset_no, r.brand, r.model_no, r.dev_type, r.serial_no].join(' ').toLowerCase();
+    return (!search || s.includes(search)) &&
+           (!type || r.dev_type === type) &&
+           (!status || r.status === status);
+  });
+
+  document.getElementById('peri-count').textContent = `共 ${filtered.length} 筆`;
+  const tbody = document.getElementById('peri-tbody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state"><div class="empty-icon">🔌</div><p>無符合條件的硬體設備</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td><span class="num-chip">${r.asset_no||'—'}</span></td>
+      <td>${r.dev_type||'—'}</td>
+      <td>${r.model_no||'—'}</td>
+      <td>${r.serial_no||'—'}</td>
+      <td>${r.brand||'—'}</td>
+      <td>${r.location||'—'}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${fmtDate(r.inbound_date)}</td>
+      <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${String(r.remark||'').replace(/"/g,'&quot;')}">${r.remark||'—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editRecord('peri','${jsArg(r.id)}')">編輯</button>
+        <button class="btn btn-outline btn-sm" onclick="openStatusChange('peri','${jsArg(r.id)}','${jsArg(r.status||'')}')">設備狀態變更</button>
+        <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="deleteRecord('peri','${jsArg(r.id)}','${jsArg(r.asset_no)}')">刪除</button>
+      </td>
+    </tr>`).join('');
+};
+
+// ── EDC Hardware ──
+window.renderEDCHW = async function() {
+  const list = await getData('edchw');
+  const search = document.getElementById('edchw-search').value.toLowerCase();
+  const status = document.getElementById('edchw-status-filter').value;
+
+  let filtered = list.filter(r => {
+    const s = [r.mid, r.tid, r.model, r.acquirer_bank].join(' ').toLowerCase();
+    return (!search || s.includes(search)) && (!status || r.status === status);
+  });
+
+  document.getElementById('edchw-count').textContent = `共 ${filtered.length} 筆`;
+  const tbody = document.getElementById('edchw-tbody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="11"><div class="empty-state"><div class="empty-icon">📦</div><p>無符合條件的硬體</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(r => `
+    <tr>
+      <td>${r.purpose||'—'}</td>
+      <td>${r.is_wireless === true || r.is_wireless === 'true'
+        ? `<span style="display:inline-flex;align-items:center;gap:4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#27AE60" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1" fill="#27AE60" stroke="none"/></svg>${r.model||'—'}</span>`
+        : (r.model||'—')}</td>
+      <td>${r.acquirer_bank||'—'}</td>
+      <td><span class="num-chip">${r.mid||'—'}</span>${r.mid && MID_LABEL[r.mid] ? `<span style="font-size:11px;color:var(--text-muted);margin-left:4px">（${MID_LABEL[r.mid]}）</span>` : ''}</td>
+      <td><span class="num-chip">${r.tid||'—'}</span></td>
+      <td><span class="num-chip">${r.ip_addr||'—'}</span></td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${fmtDate(r.inbound_date)}</td>
+      <td>${fmtDate(r.change_date)}</td>
+      <td style="max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.change_reason||'—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="editRecord('edchw','${jsArg(r.id)}')">編輯</button>
+        <button class="btn btn-outline btn-sm" onclick="openStatusChange('edchw','${jsArg(r.id)}','${jsArg(r.status||'')}')">設備狀態變更</button>
+        <button class="btn btn-outline btn-sm" style="color:var(--danger)" onclick="deleteRecord('edchw','${jsArg(r.id)}','TID:${jsArg(r.tid||'')}')">刪除</button>
+      </td>
+    </tr>`).join('');
+};
+
+// ── Log ──
+// ── 借用清冊 ──
+// ── 匯出工具函式 ──
+function xlsxDownload(rows, headers, sheetName, fileName) {
+  if (!window.XLSX) { showToast('Excel 匯出模組尚未載入，請稍後再試', 'error'); return; }
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  // 自動欄寬
+  ws['!cols'] = headers.map((h, i) => ({
+    wch: Math.max(h.length * 2, ...rows.map(r => String(r[i]||'').length)) + 2
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, fileName);
+}
+
+// ── 借用清冊匯出 ──
+window.exportLoanExcel = async function() {
+  const typeFilter = document.getElementById('loan-type-filter')?.value || '';
+  const [periList, edchwList] = await Promise.all([getData('peri'), getData('edchw')]);
+  const periLoaned  = periList.filter(p => p.status === '借出')
+    .map(p => ({ ...p, _type:'POS硬體設備', _id: p.asset_no||p.id, _model: [p.dev_type, p.model_no].filter(Boolean).join(' · ') }));
+  const edchwLoaned = edchwList.filter(e => e.status === '借出')
+    .map(e => ({ ...e, _type:'EDC刷卡機', _id: e.tid||e.id, _model: [e.acquirer_bank, e.model].filter(Boolean).join(' · ') }));
+  let combined = [...periLoaned, ...edchwLoaned];
+  if (typeFilter) combined = combined.filter(r => r._type === (typeFilter === 'peri' ? 'POS硬體設備' : 'EDC刷卡機'));
+  combined.sort((a, b) => (b.loan_date||'').localeCompare(a.loan_date||''));
+
+  const headers = ['類型','識別（資產編號/TID）','型號','借用人','借用用途','借用日期','預計歸還日期','聯絡電話'];
+  const rows = combined.map(r => [
+    r._type, r._id, r._model,
+    r.loan_person||'', r.loan_purpose||'',
+    fmtDate(r.loan_date), fmtDate(r.loan_return_date),
+    r.loan_phone||''
+  ]);
+  const today = new Date().toLocaleDateString('zh-TW').replace(/\//g,'-');
+  xlsxDownload(rows, headers, '借用清冊', `借用清冊_${today}.xlsx`);
+  showToast(`已匯出 ${rows.length} 筆借用清冊`, 'success');
+};
+
+// ── 異動歷程紀錄匯出 ──
+window.exportLogExcel = async function() {
+  const [list, periList, edchwList] = await Promise.all([getData('log'), getData('peri'), getData('edchw')]);
+  const cat     = document.getElementById('log-category-filter').value;
+  const subVal  = document.getElementById('log-sub-filter').value;
+  const modelVal = (document.getElementById('log-model-filter')?.value || '');
+  const actionF = document.getElementById('log-action-filter').value;
+  const keySearch = (document.getElementById('log-key-search')?.value || '').trim().toLowerCase();
+  const dateFrom  = document.getElementById('log-date-from')?.value || '';
+  const dateTo    = document.getElementById('log-date-to')?.value || '';
+
+  // 建立對照表（同 renderLog 邏輯）
+  const subKeyMap = {};
+  if (cat === 'PERI' || !cat) {
+    periList.forEach(p => { if (p.asset_no) subKeyMap[p.asset_no] = [p.dev_type, p.model_no].filter(Boolean).join(' · ') || 'POS硬體設備'; });
+  }
+  if (cat === 'EDCHW' || !cat) {
+    edchwList.forEach(e => { if (e.tid) subKeyMap[e.tid] = [e.acquirer_bank, e.model].filter(Boolean).join(' · ') || 'EDC刷卡機'; });
+  }
+
+  const typeLabel = { POS:'POS收銀機', EDC:'POS-EDC關聯', PERI:'POS硬體設備', EDCHW:'EDC刷卡機' };
+  const actionLabel = { CREATE:'新增', UPDATE:'修改', STATUS:'狀態異動', DELETE:'刪除' };
+
+  let filtered = list.filter(r => {
+    if (cat && r.entity_type !== cat) return false;
+    if (actionF && r.change_type !== actionF) return false;
+    if (keySearch && !(r.entity_key||'').toLowerCase().includes(keySearch)) return false;
+    if (dateFrom || dateTo) {
+      let recMs = 0;
+      if (r.createdAt && typeof r.createdAt === 'object' && r.createdAt.seconds) {
+        recMs = r.createdAt.seconds * 1000;
+      } else if (r.createdAt) {
+        recMs = new Date(r.createdAt).getTime();
+      }
+      if (dateFrom) { const fromMs = new Date(dateFrom + 'T00:00:00').getTime(); if (recMs < fromMs) return false; }
+      if (dateTo)   { const toMs   = new Date(dateTo   + 'T23:59:59').getTime(); if (recMs > toMs)   return false; }
+    }
+    if (subVal && cat === 'PERI') {
+      const rec = periList.find(p => p.asset_no === r.entity_key);
+      if (!rec || rec.dev_type !== subVal) return false;
+      if (modelVal && rec.model_no !== modelVal) return false;
+    }
+    if (subVal && cat === 'EDCHW') {
+      const rec = edchwList.find(e => e.tid === r.entity_key);
+      if (!rec || rec.model !== subVal) return false;
+    }
+    return true;
+  });
+
+  const headers = ['異動時間','對象類型','對象識別','異動類型','異動原因','操作人員'];
+  const rows = filtered.map(r => [
+    fmtTime(r.createdAt),
+    subKeyMap[r.entity_key] || typeLabel[r.entity_type] || r.entity_type,
+    r.entity_key||'',
+    actionLabel[r.change_type] || r.change_type,
+    r.change_reason||'',
+    r.operator||'系統'
+  ]);
+  const today = new Date().toLocaleDateString('zh-TW').replace(/\//g,'-');
+  const catName = cat ? (typeLabel[cat]||cat) : '全部';
+  xlsxDownload(rows, headers, '異動歷程紀錄', `異動歷程紀錄_${catName}_${today}.xlsx`);
+  showToast(`已匯出 ${rows.length} 筆異動紀錄`, 'success');
+};
+
+window.renderLoan = async function() {
+  const typeFilter = document.getElementById('loan-type-filter')?.value || '';
+  const [periList, edchwList] = await Promise.all([getData('peri'), getData('edchw')]);
+
+  // 只取借出狀態的設備
+  const periLoaned  = periList.filter(p => p.status === '借出')
+    .map(p => ({ ...p, _type: 'peri', _typeLabel: 'POS硬體設備',
+      _id: p.asset_no || p.id,
+      _model: p.model_no || p.dev_type || '—' }));
+
+  const edchwLoaned = edchwList.filter(e => e.status === '借出')
+    .map(e => ({ ...e, _type: 'edchw', _typeLabel: 'EDC刷卡機',
+      _id: e.tid || e.id,
+      _model: e.model || '—' }));
+
+  let combined = [...periLoaned, ...edchwLoaned];
+  if (typeFilter) combined = combined.filter(r => r._type === typeFilter);
+
+  // 依借用日期排序（最新在前）
+  combined.sort((a, b) => (b.loan_date || '').localeCompare(a.loan_date || ''));
+
+  document.getElementById('loan-count').textContent = `共 ${combined.length} 筆`;
+  const tbody = document.getElementById('loan-tbody');
+
+  if (combined.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><div class="empty-icon">📤</div><p>目前無外借中的設備</p></div></td></tr>`;
+    return;
+  }
+
+  const today = new Date(); today.setHours(0,0,0,0);
+  const returnDateCell = (dateStr) => {
+    if (!dateStr) return '<td style="color:var(--text-muted)">—</td>';
+    const d = new Date(dateStr); d.setHours(0,0,0,0);
+    const overdue = d < today;
+    const soon = !overdue && Math.ceil((d - today) / 86400000) <= 7;
+    const style = overdue ? 'color:#C0392B;font-weight:600' : soon ? 'color:#E67E22;font-weight:600' : '';
+    const suffix = overdue ? ' ⚠️逾期' : soon ? ' ⚡即將到期' : '';
+    return `<td style="${style}">${fmtDate(dateStr)}${suffix}</td>`;
+  };
+
+  tbody.innerHTML = combined.map(r => `<tr style="border-bottom:1px solid #F0F2F5">
+    <td style="padding:10px 14px">
+      <span class="badge ${r._type==='peri'?'badge-stock':'badge-active'}" style="font-size:11px">${r._typeLabel}</span>
+    </td>
+    <td style="padding:10px 14px"><span class="num-chip">${r._id||'—'}</span></td>
+    <td style="padding:10px 14px;font-size:13px">${r._model}</td>
+    <td style="padding:10px 14px;font-size:13px;font-weight:500">${r.loan_person||'—'}</td>
+    <td style="padding:10px 14px;font-size:13px;color:var(--text-sec)">${r.loan_purpose||'—'}</td>
+    <td style="padding:10px 14px;white-space:nowrap">${fmtDate(r.loan_date)}</td>
+    ${returnDateCell(r.loan_return_date)}
+    <td style="padding:10px 14px;font-size:12px;color:var(--text-muted)">${r.loan_phone||'—'}</td>
+  </tr>`).join('');
+};
+
+// 大類切換：填入細項下拉，隱藏型號下拉
+window.onLogCategoryChange = async function() {
+  const cat    = document.getElementById('log-category-filter').value;
+  const subSel = document.getElementById('log-sub-filter');
+  const modSel = document.getElementById('log-model-filter');
+
+  // 重置型號下拉
+  modSel.style.display = 'none';
+  modSel.innerHTML = '<option value="">全部型號</option>';
+
+  if (!cat || cat === 'POS' || cat === 'EDC') {
+    subSel.style.display = 'none';
+    subSel.innerHTML = '<option value="">全部細項</option>';
+    renderLog();
+    return;
+  }
+
+  const [periList, edchwList] = await Promise.all([getData('peri'), getData('edchw')]);
+  let opts = ['<option value="">全部細項</option>'];
+
+  if (cat === 'PERI') {
+    const types = [...new Set(periList.map(p => p.dev_type).filter(Boolean))].sort();
+    types.forEach(t => opts.push(`<option value="${t}">${t}</option>`));
+  } else if (cat === 'EDCHW') {
+    const models = [...new Set(edchwList.map(e => e.model).filter(Boolean))].sort();
+    models.forEach(m => opts.push(`<option value="${m}">${m}</option>`));
+  }
+
+  subSel.innerHTML = opts.join('');
+  subSel.style.display = 'inline-block';
+  renderLog();
+};
+
+// 細項切換：若為 PERI，動態填入該類型的型號下拉
+window.onLogSubChange = async function() {
+  const cat    = document.getElementById('log-category-filter').value;
+  const subVal = document.getElementById('log-sub-filter').value;
+  const modSel = document.getElementById('log-model-filter');
+
+  // 只有 PERI 類有型號細分
+  if (cat === 'PERI' && subVal) {
+    const periList = await getData('peri');
+    const models = [...new Set(
+      periList.filter(p => p.dev_type === subVal).map(p => p.model_no).filter(Boolean)
+    )].sort();
+    let opts = ['<option value="">全部型號</option>'];
+    models.forEach(m => opts.push(`<option value="${m}">${m}</option>`));
+    modSel.innerHTML = opts.join('');
+    modSel.style.display = models.length > 0 ? 'inline-block' : 'none';
+  } else {
+    modSel.innerHTML = '<option value="">全部型號</option>';
+    modSel.style.display = 'none';
+  }
+  renderLog();
+};
+
+window.renderLog = async function() {
+  const [list, periList, edchwList] = await Promise.all([getData('log'), getData('peri'), getData('edchw')]);
+  const cat      = document.getElementById('log-category-filter').value;
+  const subVal   = document.getElementById('log-sub-filter').value;
+  const modelVal = (document.getElementById('log-model-filter')?.value || '');
+  const actionF  = document.getElementById('log-action-filter').value;
+  const keySearch = (document.getElementById('log-key-search')?.value || '').trim().toLowerCase();
+  const dateFrom  = document.getElementById('log-date-from')?.value || '';
+  const dateTo    = document.getElementById('log-date-to')?.value || '';
+
+  let filtered = list.filter(r => {
+    if (cat && r.entity_type !== cat) return false;
+    if (actionF && r.change_type !== actionF) return false;
+    if (keySearch && !(r.entity_key||'').toLowerCase().includes(keySearch)) return false;
+    if (dateFrom || dateTo) {
+      let recMs = 0;
+      if (r.createdAt && typeof r.createdAt === 'object' && r.createdAt.seconds) {
+        recMs = r.createdAt.seconds * 1000;
+      } else if (r.createdAt) { recMs = new Date(r.createdAt).getTime(); }
+      if (dateFrom) { const fromMs = new Date(dateFrom + 'T00:00:00').getTime(); if (recMs < fromMs) return false; }
+      if (dateTo)   { const toMs   = new Date(dateTo   + 'T23:59:59').getTime(); if (recMs > toMs)   return false; }
+    }
+    if (subVal && cat === 'PERI') {
+      const record = periList.find(p => p.asset_no === r.entity_key);
+      if (!record || record.dev_type !== subVal) return false;
+      // 型號篩選
+      if (modelVal && record.model_no !== modelVal) return false;
+    }
+    if (subVal && cat === 'EDCHW') {
+      const record = edchwList.find(e => e.tid === r.entity_key);
+      if (!record || record.model !== subVal) return false;
+    }
+    return true;
+  });
+
+  document.getElementById('log-count').textContent = `共 ${filtered.length} 筆`;
+  const actionLabel = { CREATE:'🆕 新增', UPDATE:'✏️ 修改', STATUS:'🔄 狀態', DELETE:'🗑 刪除' };
+  const typeLabel   = { POS:'POS收銀機', EDC:'POS-EDC關聯', PERI:'POS硬體設備', EDCHW:'EDC刷卡機' };
+
+  // 建立 entity_key → 顯示名稱 對照表
+  // PERI：顯示「設備類型 · 型號」；EDCHW：顯示「收單行 · 機型」
+  const subKeyMap = {};
+  if (cat === 'PERI' || !cat) {
+    periList.forEach(p => {
+      if (p.asset_no) {
+        const label = [p.dev_type, p.model_no].filter(Boolean).join(' · ');
+        subKeyMap[p.asset_no] = label || 'POS硬體設備';
+      }
+    });
+  }
+  if (cat === 'EDCHW' || !cat) {
+    edchwList.forEach(e => {
+      if (e.tid) {
+        const label = [e.acquirer_bank, e.model].filter(Boolean).join(' · ');
+        subKeyMap[e.tid] = label || 'EDC刷卡機';
+      }
+    });
+  }
+
+  const tbody = document.getElementById('log-tbody');
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📋</div><p>尚無異動紀錄</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(r => {
+    const displayType = subKeyMap[r.entity_key] || typeLabel[r.entity_type] || r.entity_type;
+    return `<tr>
+      <td style="white-space:nowrap;font-size:12px">${fmtTime(r.createdAt)}</td>
+      <td><span class="badge badge-stock">${displayType}</span></td>
+      <td><span class="num-chip">${r.entity_key||'—'}</span></td>
+      <td>${actionLabel[r.change_type]||r.change_type}</td>
+      <td style="max-width:200px;font-size:12px;color:var(--text-sec)">${r.change_reason||'—'}</td>
+      <td style="font-size:12px">${r.operator||'系統'}</td>
+    </tr>`;
+  }).join('');
+};
+
+async function refreshLogBadge() {
+  const list = await getData('log');
+  document.getElementById('log-badge').textContent = list.length;
+}
+
+// ── Modal Open/Close ──
+const MODAL_FIELDS = {
+  pos: ['machine_no','model','floor','booth_no','booth_name','ip_addr','status','is_special_counter','pos_type','is_central_collect','start_date','end_date','remark'],
+  edc: ['pos_machine_no','special_purpose','tid','start_date','end_date','status','status_change_date'],
+  peri: ['asset_no','dev_type','brand','model_no','serial_no','location','status','inbound_date','remark','loan_person','loan_purpose','loan_phone','loan_date','loan_return_date','repair_reason','repair_ship_date','repair_receive_date'],
+  edchw: ['purpose','model','is_wireless','acquirer_bank','mid','tid','ip_addr','status','inbound_date','change_date','bonus_tid','installment_tid','unionpay_tid','ae_tid','remark','loan_date','loan_person','loan_phone','loan_purpose','loan_return_date','repair_reason','repair_report_date','repair_fix_date']
+};
+
+window.openModal = function(type) {
+  editingId = null;
+  editingType = type;
+  clearForm(type);
+  const titleMap = { pos:'新增 POS 收銀機', edc:'新增 POS-EDC 關聯', peri:'新增 硬體設備', edchw:'新增 EDC 刷卡機' };
+  const titleEl = document.getElementById(`modal-${type}-title`);
+  if (titleEl) titleEl.textContent = titleMap[type];
+  if (type === 'edchw') { filterMIDByBank(); onEdchwStatusChange();
+  }
+  if (type === 'edc') { populatePOSMachineNoList(); resetEDCInfoPanel(); resetCentralCollectWrap(); }
+  if (type === 'peri') onPeriStatusChange();
+  document.getElementById(`modal-${type}`).classList.add('show');
+};
+
+window.closeModal = function(type) {
+  document.getElementById(`modal-${type}`).classList.remove('show');
+  editingId = null;
+};
+
+function clearForm(type) {
+  (MODAL_FIELDS[type]||[]).forEach(f => {
+    const el = document.getElementById(`${type}-${f}`);
+    if (el) el.value = '';
+  });
+  if (type === 'edc') {
+    const ccSel = document.getElementById('edc-central_collect_pos');
+    if (ccSel) ccSel.value = '';
+    const statusEl = document.getElementById('edc-status');
+    if (statusEl) statusEl.value = '啟用';
+    const posInput = document.getElementById('edc-pos_machine_no');
+    if (posInput) posInput.readOnly = false;
+  }
+  if (type === 'edchw') {
+    const wirelessEl = document.getElementById('edchw-is_wireless');
+    if (wirelessEl) { wirelessEl.checked = false; onEdchwWirelessChange(); }
+    document.getElementById('edchw-purpose').value = '正式機';
+    document.getElementById('edchw-status').value = '庫存';
+  }
+  if (type === 'peri') {
+    const statusEl = document.getElementById('peri-status');
+    if (statusEl) statusEl.value = '庫存';
+    document.getElementById('peri-model-list').innerHTML = '';
+    document.getElementById('peri-model_no').placeholder = '請先選擇設備類型';
+    onPeriStatusChange();
+  }
+}
+
+window.editRecord = async function(type, id) {
+  const list = await getData(type);
+  const record = list.find(r => r.id === id);
+  if (!record) return;
+  editingId = id;
+  editingType = type;
+  const titleMap = { pos:'編輯 POS 收銀機', edc:'編輯 POS-EDC 關聯', peri:'編輯 硬體設備', edchw:'編輯 EDC 刷卡機' };
+  const titleEl = document.getElementById(`modal-${type}-title`);
+  if (titleEl) titleEl.textContent = titleMap[type];
+
+  (MODAL_FIELDS[type]||[]).forEach(f => {
+    const el = document.getElementById(`${type}-${f}`);
+    if (el) el.value = record[f] !== undefined ? record[f] : '';
+  });
+  // EDC刷卡機：依既有收單銀行篩選MID選項，再帶回原MID值
+  if (type === 'edchw') {
+    filterMIDByBank();
+    const midEl = document.getElementById('edchw-mid');
+    if (midEl && record.mid !== undefined) midEl.value = record.mid;
+    const wirelessEl = document.getElementById('edchw-is_wireless');
+    wirelessEl.value = 'on';
+    wirelessEl.checked = record.is_wireless === true || record.is_wireless === 'true';
+    onEdchwWirelessChange();
+    onEdchwStatusChange();
+  }
+  // POS-EDC關聯：填充機號清單、套用特殊用途狀態、依TID查詢顯示資料
+  if (type === 'edc') {
+    await populatePOSMachineNoList();
+    const specialEl = document.getElementById('edc-special_purpose');
+    if (specialEl) specialEl.value = record.special_purpose || '';
+    onSpecialPurposeChange();
+    if (record.special_purpose === '統收') {
+      await populateCentralCollectOptions();
+      const ccEl = document.getElementById('edc-central_collect_pos');
+      if (ccEl) ccEl.value = record.pos_machine_no || '';
+    }
+    const posInput = document.getElementById('edc-pos_machine_no');
+    if (posInput) posInput.value = record.pos_machine_no || '';
+    await onLinkedTIDInput(record.tid || '');
+  }
+  // 硬體設備：依設備類型重建型號清單、依狀態套用對應標籤樣式、入庫日期轉回MMDD顯示
+  if (type === 'peri') {
+    onPeriDevTypeChange();
+    const modelEl = document.getElementById('peri-model_no');
+    if (modelEl) modelEl.value = record.model_no || '';
+    const inboundEl = document.getElementById('peri-inbound_date');
+    if (inboundEl) inboundEl.value = fullDateToMMDD(record.inbound_date);
+    onPeriStatusChange();
+  }
+  // clear reason for edit
+  const reasonEl = document.getElementById(`${type}-change_reason`);
+  if (reasonEl) reasonEl.value = '';
+  document.getElementById(`modal-${type}`).classList.add('show');
+};
+
+window.saveRecord = async function(type) {
+  const fields = MODAL_FIELDS[type] || [];
+  const data = {};
+  for (const f of fields) {
+    const el = document.getElementById(`${type}-${f}`);
+    data[f] = el ? el.value.trim() : '';
+  }
+  // Validate required fields
+  const reqMap = {
+    pos: ['machine_no','model','floor','booth_no','booth_name','ip_addr','status','is_special_counter','is_central_collect','start_date','end_date'],
+    edc: ['pos_machine_no','tid','start_date','end_date','status'],
+    peri: ['asset_no','dev_type','model_no','status'],
+    edchw: ['purpose','model','acquirer_bank','mid','tid','status','inbound_date']
+  };
+  const missing = (reqMap[type]||[]).filter(f => !data[f]);
+  if (missing.length > 0) { showToast('請填寫必填欄位', 'error'); return; }
+
+  // ── EDC刷卡機：無線刷卡機時 IP 非必填，有線時必填 ──
+  if (type === 'edchw') {
+    const isWireless = document.getElementById('edchw-is_wireless').checked;
+    if (!isWireless && !data.ip_addr) {
+      showToast('有線刷卡機請填寫IP位址', 'error');
+      document.getElementById('edchw-ip_addr').focus(); return;
+    }
+    // 無線刷卡機：清空 IP，紀錄 is_wireless
+    if (isWireless) { data.ip_addr = ''; data.is_wireless = true; }
+    else { data.is_wireless = false; }
+  }
+  if (type === 'edchw' && data.status === '借出') {
+    if (!data.loan_date) {
+      showToast('請填寫借出日期', 'error');
+      document.getElementById('edchw-loan_date').focus(); return;
+    }
+    if (!data.loan_person) {
+      showToast('請填寫借用人', 'error');
+      document.getElementById('edchw-loan_person').focus(); return;
+    }
+    if (!data.loan_purpose) {
+      showToast('請填寫借出用途', 'error');
+      document.getElementById('edchw-loan_purpose').focus(); return;
+    }
+  }
+  if (type === 'edchw' && data.status === '維修中' && !data.repair_reason) {
+    showToast('狀態為「維修中」時，請填寫故障原因', 'error');
+    document.getElementById('edchw-repair_reason').focus(); return;
+  }
+
+  // ── 硬體設備：借出狀態條件式必填 ──
+  if (type === 'peri') {
+    if (data.status === '借出') {
+      if (!data.loan_person) {
+        showToast('請填寫借用人', 'error');
+        document.getElementById('peri-loan_person').focus(); return;
+      }
+      if (!data.loan_purpose) {
+        showToast('請填寫借用用途', 'error');
+        document.getElementById('peri-loan_purpose').focus(); return;
+      }
+      if (!data.loan_date) {
+        showToast('請填寫借用日期', 'error');
+        document.getElementById('peri-loan_date').focus(); return;
+      }
+    }
+    if (data.status === '使用中' && !data.location) {
+      showToast('狀態為「使用中」時，請於位置欄位填入POS機號', 'error');
+      document.getElementById('peri-location').focus(); return;
+    }
+    // 借出或維修中：強制清空位置欄位（確保資料庫同步）
+    if (data.status === '借出' || data.status === '維修中') data.location = '';
+    if (data.status === '維修中' && !data.repair_reason) {
+      showToast('狀態為「維修中」時，請填寫故障原因', 'error');
+      document.getElementById('peri-repair_reason').focus(); return;
+    }
+    if (data.inbound_date) {
+      if (data.inbound_date.length !== 4) {
+        showToast('入庫日期請輸入4碼數字（MMDD），例：0615', 'error');
+        document.getElementById('peri-inbound_date').focus(); return;
+      }
+      const old = editingId ? (await getData('peri')).find(r => r.id === editingId)?.inbound_date : '';
+      data.inbound_date = fullDateToMMDD(old) === data.inbound_date ? String(old).slice(0, 10) : mmddToFullDate(data.inbound_date);
+    }
+  }
+
+  // ── POS-EDC：TID 唯一性檢查（一TID只能對應一POS機號）──
+  if (type === 'edc') {
+    const allEDC = await getData('edc');
+    const others = editingId ? allEDC.filter(r => r.id !== editingId) : allEDC;
+    const dupTID = others.find(r => r.tid && r.tid === data.tid);
+    if (dupTID) {
+      showToast(`TID「${data.tid}」已關聯至 POS機號 ${dupTID.pos_machine_no}，一組TID僅能對應一台POS`, 'error');
+      document.getElementById('edc-tid').focus();
+      return;
+    }
+  }
+
+  // ── POS 唯一性檢查：機號、IP位址 ──
+  if (type === 'pos') {
+    const allPOS = await getData('pos');
+    // 編輯時排除自身；新增時比對全部
+    const others = editingId ? allPOS.filter(r => r.id !== editingId) : allPOS;
+
+    const dupMachineNo = others.find(r =>
+      r.machine_no && r.machine_no.toUpperCase() === data.machine_no.toUpperCase()
+    );
+    if (dupMachineNo) {
+      showToast(`機號「${data.machine_no}」已存在，請確認後重新輸入`, 'error');
+      document.getElementById('pos-machine_no').focus();
+      return;
+    }
+
+    const dupIP = others.find(r =>
+      r.ip_addr && r.ip_addr === data.ip_addr
+    );
+    if (dupIP) {
+      showToast(`IP位址「${data.ip_addr}」已被機號 ${dupIP.machine_no} 使用，請確認後重新輸入`, 'error');
+      document.getElementById('pos-ip_addr').focus();
+      return;
+    }
+  }
+
+  const reason = data.change_reason || (type === 'pos' ? '資料設定' : '手動操作');
+  const entityKey = data.machine_no || data.tid || data.asset_no || editingId || '—';
+
+  try {
+    if (editingId) {
+      const list = await getData(type);
+      const old = list.find(r => r.id === editingId);
+      await updateData(type, editingId, data);
+      await addLog({ entity_type: type.toUpperCase(), entity_key: entityKey, change_type: 'UPDATE', change_reason: reason, before_snapshot: JSON.stringify(old||{}), operator: '操作人員' });
+      showToast('已更新資料' + localNote(), 'success');
+    } else {
+      await addData(type, data);
+      await addLog({ entity_type: type.toUpperCase(), entity_key: entityKey, change_type: 'CREATE', change_reason: reason, operator: '操作人員' });
+      showToast('已新增資料' + localNote(), 'success');
+    }
+    closeModal(type);
+    const refreshFns = { pos: renderPOS, edc: renderEDC, peri: renderPeri, edchw: renderEDCHW };
+    if (refreshFns[type]) await refreshFns[type]();
+  } catch (e) {
+    showToast('儲存失敗：' + e.message, 'error');
+  }
+};
+
+window.deleteRecord = async function(type, id, label) {
+  if (!confirm(`確定要刪除「${label}」嗎？此操作不可復原。`)) return;
+  const list = await getData(type);
+  const old = list.find(r => r.id === id);
+  try { await deleteData(type, id); }
+  catch (e) { showToast('刪除失敗：' + e.message, 'error'); return; }
+  await addLog({ entity_type: type.toUpperCase(), entity_key: label, change_type: 'DELETE', change_reason: '手動刪除', before_snapshot: JSON.stringify(old||{}), operator: '操作人員' });
+  showToast('已刪除' + localNote(), 'info');
+  const refreshFns = { pos: renderPOS, edc: renderEDC, peri: renderPeri, edchw: renderEDCHW };
+  if (refreshFns[type]) await refreshFns[type]();
+};
+
+// ── Status Change ──
+// 「異動至」下拉變更：peri 選「使用中」→ 顯示位置欄位；peri/edchw 選「借出」→ 顯示借用資訊
+window.onStatusModalChange = function() {
+  if (!statusTarget) return;
+  const val      = document.getElementById('status-new-value').value;
+  const type     = statusTarget.type;
+  const isDevice = type === 'peri' || type === 'edchw';
+  const locGroup    = document.getElementById('status-location-group');
+  const loanGroup   = document.getElementById('status-loan-group');
+  const repairGroup = document.getElementById('status-repair-group');
+
+  // ── 位置欄（peri 使用中）──
+  locGroup.style.display = (type === 'peri' && val === '使用中') ? 'block' : 'none';
+  if (locGroup.style.display === 'none') document.getElementById('status-location-input').value = '';
+
+  // ── 借出或維修中時：清空位置欄位 ──
+  if (val === '借出' || val === '維修中') {
+    document.getElementById('status-location-input').value = '';
+    locGroup.style.display = 'none';
+  }
+
+  // ── 借出資訊區塊 ──
+  if (isDevice && val === '借出') {
+    loanGroup.style.display = 'block';
+  } else {
+    loanGroup.style.display = 'none';
+    ['status-loan-person','status-loan-date','status-loan-purpose','status-loan-return']
+      .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  }
+
+  // ── 維修資訊區塊 ──
+  if (isDevice && val === '維修中') {
+    repairGroup.style.display = 'block';
+    const l1 = document.getElementById('status-repair-date1-label');
+    const l2 = document.getElementById('status-repair-date2-label');
+    if (type === 'peri') {
+      if (l1) l1.textContent = '寄件日期';
+      if (l2) l2.textContent = '收件日期';
+    } else {
+      if (l1) l1.textContent = '報修日期';
+      if (l2) l2.textContent = '修復日期';
+    }
+  } else {
+    repairGroup.style.display = 'none';
+    ['status-repair-reason','status-repair-date1','status-repair-date2']
+      .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  }
+};
+
+window.openStatusChange = function(type, id, current) {
+  statusTarget = { type, id, current };
+  document.getElementById('status-current-display').innerHTML = statusBadge(current);
+  document.getElementById('status-reason').value = '';
+  document.getElementById('status-location-input').value = '';
+  document.getElementById('status-location-group').style.display = 'none';
+  // 重置借用資訊區塊
+  ['status-loan-person','status-loan-date','status-loan-purpose','status-loan-return']
+    .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('status-loan-group').style.display = 'none';
+  // 重置維修資訊區塊
+  ['status-repair-reason','status-repair-date1','status-repair-date2']
+    .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.getElementById('status-repair-group').style.display = 'none';
+
+  // 依模組類型提供對應的狀態選項
+  const sel = document.getElementById('status-new-value');
+  const periOptions  = ['庫存','使用中','借出','維修中','已報廢'];
+  const edchwOptions = ['庫存','使用中','借出','維修中','待退回','已退回'];
+  const defaultOptions = ['使用中','庫存','備機','維修中','停用','調撥中','待退回','已退回','待報廢','已報廢','遺失'];
+  const opts = type === 'peri' ? periOptions : type === 'edchw' ? edchwOptions : defaultOptions;
+  sel.innerHTML = opts.map(o => `<option value="${o}"${o===current?' selected':''}>${o}</option>`).join('');
+
+  const isDevice = type === 'peri' || type === 'edchw';
+  // 若目前已是「使用中」，開啟時顯示位置欄位
+  if (type === 'peri' && current === '使用中') {
+    document.getElementById('status-location-group').style.display = 'block';
+  }
+  // 若目前已是「借出」，開啟時顯示借用資訊區塊
+  if (isDevice && current === '借出') {
+    document.getElementById('status-loan-group').style.display = 'block';
+  }
+  // 若目前已是「維修中」，開啟時顯示維修資訊區塊
+  if (isDevice && current === '維修中') {
+    document.getElementById('status-repair-group').style.display = 'block';
+    const l1 = document.getElementById('status-repair-date1-label');
+    const l2 = document.getElementById('status-repair-date2-label');
+    if (type === 'peri') { if (l1) l1.textContent='寄件日期'; if (l2) l2.textContent='收件日期'; }
+    else                 { if (l1) l1.textContent='報修日期'; if (l2) l2.textContent='修復日期'; }
+  }
+
+  // Modal 標題依模組顯示
+  const titleEl = document.querySelector('#modal-status .modal-title');
+  if (titleEl) titleEl.textContent = isDevice ? '設備狀態變更' : '異動狀態';
+
+  document.getElementById('modal-status').classList.add('show');
+};
+
+window.confirmStatusChange = async function() {
+  const reason = document.getElementById('status-reason').value.trim();
+  if (!reason) { showToast('請填寫異動原因', 'error'); return; }
+  const newStatus = document.getElementById('status-new-value').value;
+  const { type, id, current } = statusTarget;
+
+  // peri 改為「使用中」時，位置欄位必填
+  let locationVal = null;
+  if (type === 'peri' && newStatus === '使用中') {
+    locationVal = document.getElementById('status-location-input').value.trim();
+    if (!locationVal) {
+      showToast('狀態為「使用中」時，請填寫位置（POS機號）', 'error');
+      document.getElementById('status-location-input').focus();
+      return;
+    }
+  }
+
+  // peri / edchw 改為「維修中」時，維修資訊必填
+  let repairPayload = null;
+  if ((type === 'peri' || type === 'edchw') && newStatus === '維修中') {
+    const repReason = document.getElementById('status-repair-reason').value.trim();
+    const repDate1  = document.getElementById('status-repair-date1').value;
+    const repDate2  = document.getElementById('status-repair-date2').value;
+    if (!repReason) {
+      showToast('請填寫故障原因', 'error');
+      document.getElementById('status-repair-reason').focus(); return;
+    }
+    const d1Label = type === 'peri' ? 'repair_ship_date'   : 'repair_report_date';
+    const d2Label = type === 'peri' ? 'repair_receive_date' : 'repair_fix_date';
+    repairPayload = { repair_reason: repReason, [d1Label]: repDate1 || '', [d2Label]: repDate2 || '' };
+  }
+
+  // peri / edchw 改為「借出」時，借用資訊必填
+  let loanPayload = null;
+  if ((type === 'peri' || type === 'edchw') && newStatus === '借出') {
+    const person  = document.getElementById('status-loan-person').value.trim();
+    const date    = document.getElementById('status-loan-date').value;
+    const purpose = document.getElementById('status-loan-purpose').value.trim();
+    const ret     = document.getElementById('status-loan-return').value;
+    if (!person)  { showToast('請填寫借用人', 'error'); document.getElementById('status-loan-person').focus(); return; }
+    if (!date)    { showToast('請填寫借用日期', 'error'); document.getElementById('status-loan-date').focus(); return; }
+    if (!purpose) { showToast('請填寫借用用途', 'error'); document.getElementById('status-loan-purpose').focus(); return; }
+    loanPayload = { loan_person: person, loan_date: date, loan_purpose: purpose, loan_return_date: ret || '' };
+  }
+
+  const list = await getData(type);
+  const record = list.find(r => r.id === id);
+  const entityKey = record?.machine_no || record?.tid || record?.asset_no || id;
+
+  // 更新資料：若有位置值一併寫入
+  const updatePayload = {
+    status: newStatus,
+    change_reason: reason,
+    change_date: localDate(),
+    status_change_date: localDate()
+  };
+  // 使用中：寫入位置
+  if (locationVal !== null) updatePayload.location = locationVal;
+  // 借出或維修中：清空位置（同步寫入資料庫）
+  if (type === 'peri' && (newStatus === '借出' || newStatus === '維修中')) updatePayload.location = '';
+  if (loanPayload   !== null) Object.assign(updatePayload, loanPayload);
+  if (repairPayload !== null) Object.assign(updatePayload, repairPayload);
+
+  try { await updateData(type, id, updatePayload); }
+  catch (e) { showToast('狀態變更失敗：' + e.message, 'error'); return; }
+  await addLog({ entity_type: type.toUpperCase(), entity_key: entityKey, change_type: 'STATUS', change_reason: `${current} → ${newStatus}：${reason}`, operator: '操作人員' });
+
+  // 若硬體設備編輯表單同時開著，同步更新表單顯示
+  const periStatusEl = document.getElementById('peri-status');
+  const periLocEl = document.getElementById('peri-location');
+  if (periStatusEl && type === 'peri') {
+    periStatusEl.value = newStatus;
+    if (locationVal && periLocEl) periLocEl.value = locationVal;
+    if (loanPayload) {
+      const f = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+      f('peri-loan_person',  loanPayload.loan_person);
+      f('peri-loan_date',    loanPayload.loan_date);
+      f('peri-loan_purpose', loanPayload.loan_purpose);
+      f('peri-loan_return_date', loanPayload.loan_return_date);
+    }
+    onPeriStatusChange();
+  }
+  // 若EDC刷卡機編輯表單同時開著，同步更新借用資訊
+  const edchwStatusEl = document.getElementById('edchw-status');
+  if (edchwStatusEl && type === 'edchw') {
+    edchwStatusEl.value = newStatus;
+    if (loanPayload) {
+      const f = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+      f('edchw-loan_person',      loanPayload.loan_person);
+      f('edchw-loan_date',        loanPayload.loan_date);
+      f('edchw-loan_purpose',     loanPayload.loan_purpose);
+      f('edchw-loan_return_date', loanPayload.loan_return_date);
+    }
+    onEdchwStatusChange();
+  }
+
+  const loanNote = loanPayload ? `，借用人：${loanPayload.loan_person}` : '';
+  showToast(`狀態已更新為「${newStatus}」${locationVal ? `，位置：${locationVal}` : ''}${loanNote}${localNote()}`, 'success');
+  closeModal('status');
+  const refreshFns = { pos: renderPOS, edc: renderEDC, peri: renderPeri, edchw: renderEDCHW };
+  if (refreshFns[type]) await refreshFns[type]();
+};
+
+// ── Firebase Config Page ──
+window.clearFirebaseConfig = function() {
+  localStorage.removeItem('oms_fb_config');
+  ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].forEach(k => {
+    const el = document.getElementById('cfg-' + k);
+    if (el) el.value = '';
+  });
+  document.getElementById('cfg-status').innerHTML = '<span style="color:var(--text-muted);font-size:13px">設定已清除，使用 LocalStorage 模式</span>';
+  useFirebase = false; db = null;
+  setFBStatus(false);
+  showToast('Firebase 設定已清除', 'info');
+};
+
+function loadConfigFields() {
+  const cfg = loadFBConfig();
+  if (!cfg) return;
+  ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].forEach(k => {
+    const el = document.getElementById('cfg-' + k);
+    if (el) el.value = cfg[k] || '';
+  });
+}
+
+// ── Demo Data ──
+window.loadDemoData = async function() {
+  if (!confirm('將新增示範資料，確定繼續？')) return;
+  const today = localDate();
+
+  const posData = [
+    { machine_no:'A00001', model:'9635', floor:'01', booth_no:'A0101', booth_name:'UNIQLO', ip_addr:'192.168', status:'啟用', is_special_counter:'false', pos_type:'02-8101-8888', is_central_collect:'false', start_date:'2022-01-15', end_date:'2027-01-14', remark:'' },
+    { machine_no:'A00002', model:'9635', floor:'01', booth_no:'A0101', booth_name:'UNIQLO', ip_addr:'192.168', status:'啟用', is_special_counter:'false', pos_type:'02-8101-8888', is_central_collect:'false', start_date:'2022-01-15', end_date:'2027-01-14', remark:'' },
+    { machine_no:'B00010', model:'大黑', floor:'02', booth_no:'B0205', booth_name:'Zara', ip_addr:'192.169', status:'啟用', is_special_counter:'false', pos_type:'02-8101-8899', is_central_collect:'false', start_date:'2021-08-01', end_date:'2026-07-31', remark:'' },
+    { machine_no:'C00100', model:'mPOS', floor:'B1', booth_no:'C0110', booth_name:'超市', ip_addr:'192.170', status:'停用', is_special_counter:'false', pos_type:'', is_central_collect:'true', start_date:'2020-03-10', end_date:'2025-03-09', remark:'觸控螢幕故障，暫停使用' },
+    { machine_no:'F39921', model:'安卓', floor:'Office', booth_no:'', booth_name:'帳務專用機', ip_addr:'192.171', status:'啟用', is_special_counter:'true', pos_type:'', is_central_collect:'false', start_date:'2021-08-01', end_date:'2026-07-31', remark:'總帳務作業專用，非門店收銀機' },
+    { machine_no:'D00085', model:'9635', floor:'85', booth_no:'D8501', booth_name:'頂樓餐廳', ip_addr:'192.172', status:'啟用', is_special_counter:'false', pos_type:'02-8101-8985', is_central_collect:'false', start_date:'2023-06-01', end_date:'2028-05-31', remark:'' },
+  ];
+
+  const edcData = [
+    { pos_machine_no:'A00001', special_purpose:'', tid:'12345678', start_date:'2022-01-15', end_date:'2027-01-14', status:'啟用' },
+    { pos_machine_no:'A00002', special_purpose:'', tid:'87654321', start_date:'2022-01-15', end_date:'2027-01-14', status:'啟用' },
+    { pos_machine_no:'F39921', special_purpose:'帳務專用', tid:'55566677', start_date:'2021-08-01', end_date:'2026-07-31', status:'啟用' },
+  ];
+
+  const periData = [
+    { asset_no:'IT-2022-001', dev_type:'發票機', model_no:'EPSON-T82II', brand:'EPSON', location:'A00001', status:'使用中', inbound_date:'2022-01-15', remark:'UNIQLO 01F櫃位使用' },
+    { asset_no:'IT-2022-002', dev_type:'掃描器', model_no:'手持式 Honeywell-1900', brand:'Honeywell', location:'A00001', status:'使用中', inbound_date:'2022-01-15', remark:'' },
+    { asset_no:'IT-2020-015', dev_type:'UPS', model_no:'飛碟FT-TS10H', brand:'飛碟', location:'C00100', status:'使用中', inbound_date:'2020-03-10', remark:'' },
+    { asset_no:'IT-2023-030', dev_type:'WiFi AP', model_no:'ARUBA-APIN0535', brand:'ARUBA', location:'01F 走道', status:'庫存', inbound_date:'2023-01-01', remark:'擴充無線網路備用機' },
+    { asset_no:'IT-2021-008', dev_type:'悠遊卡機', model_no:'商場 QP-1000', brand:'QPay', location:'B0205', status:'維修中', inbound_date:'2021-08-01', remark:'感應模組故障，送廠維修中' },
+    { asset_no:'IT-2019-003', dev_type:'感應讀卡機', model_no:'NFC-ACR1252U', brand:'ACS', location:'IT辦公室', status:'借出', inbound_date:'2019-06-01', remark:'王小明（IT部門）借用測試' },
+  ];
+
+  const edchwData = [
+    { purpose:'正式機', model:'VX820+520', acquirer_bank:'中信', mid:'0101000383', tid:'12345678', ip_addr:'192.168.1.151', status:'使用中', inbound_date:'2022-01-15', change_date:'', bonus_tid:'12345679', installment_tid:'12345680', unionpay_tid:'', ae_tid:'12345681', remark:'' },
+    { purpose:'正式機', model:'X990-Plus', acquirer_bank:'中信', mid:'010500485', tid:'87654321', ip_addr:'192.168.2.151', status:'庫存', inbound_date:'2023-05-01', change_date:'', bonus_tid:'', installment_tid:'87654322', unionpay_tid:'', ae_tid:'', remark:'餐廳備機' },
+    { purpose:'正式機', model:'V3C', acquirer_bank:'聯信', mid:'101013178', tid:'55566677', ip_addr:'192.168.0.251', status:'維修中', inbound_date:'2021-08-01', change_date:today, bonus_tid:'55566678', installment_tid:'', unionpay_tid:'55566679', ae_tid:'', remark:'' },
+  ];
+
+  showToast('示範資料載入中…', 'info');
+  try {
+    for (const d of posData) await addData('pos', d);
+    for (const d of edcData) await addData('edc', d);
+    for (const d of periData) await addData('peri', d);
+    for (const d of edchwData) await addData('edchw', d);
+  } catch (e) { showToast('示範資料載入失敗：' + e.message, 'error'); return; }
+
+  await addLog({ entity_type:'POS', entity_key:'批次', change_type:'CREATE', change_reason:'載入示範資料', operator:'系統' });
+
+  await refreshLogBadge();
+  showToast('示範資料已載入！', 'success');
+  showPage('dashboard'); // go to dashboard
+  // simulate click on dashboard nav
+  document.querySelector('.nav-item').classList.add('active');
+};
+
+window.clearAllData = function() {
+  if (!confirm('確定清除全部資料？')) return;
+  Object.values(LOCAL_KEYS).forEach(k => localStorage.removeItem(k));
+  showToast('全部資料已清除', 'info');
+  refreshLogBadge();
+};
+
+// ── Toast ──
+window.showToast = function(msg, type='info') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  t.innerHTML = `<span>${icons[type]||''}</span> <span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+};
+
+// ── Init ──
+function init() {
+  auth.onAuthStateChanged(async user => {
+    document.getElementById('login-overlay').style.display = user ? 'none' : 'flex';
+    if (!user) return;
+    document.getElementById('login-password').value = '';
+    db = firebase.firestore();
+    useFirebase = true;
+    setFBStatus(true);
+    await refreshDashboard();
+    await refreshLogBadge();
+  });
+}
+
+init();
+</script>
+</body>
+</html>
